@@ -46,6 +46,11 @@ public:
 	// True for a window with no machine and no file.
 	bool is_empty() const { return m_document.arguments.empty() && !m_file; }
 
+	// Runs the configuration, with the debugger when debug is true. It
+	// does nothing while a machine runs or when the configuration
+	// cannot run.
+	void run(bool debug);
+
 	ConfigurationWindow(const ConfigurationWindow &) = delete;
 	ConfigurationWindow &operator=(const ConfigurationWindow &) = delete;
 	~ConfigurationWindow();
@@ -109,7 +114,6 @@ private:
 	std::string command_line();
 	void choose_media(const core::Media &media);
 
-	void run(bool debug);
 	void copy_command_line();
 	// Asks, then deletes the NVRAM MAME saved for the configuration's driver.
 	void clear_nvram();

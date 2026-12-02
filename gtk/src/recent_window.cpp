@@ -1,6 +1,7 @@
 #include "recent_window.hpp"
 
 #include "application.hpp"
+#include "configuration_window.hpp"
 #include "signals.hpp"
 
 #include <giomm/file.h>
@@ -35,7 +36,7 @@ RecentWindow::RecentWindow(Application &app, std::vector<core::recent::Entry> en
 
 	GtkWidget *header = adw_header_bar_new();
 
-	// the configurations, newest first; activating one opens it
+	// the configurations, newest first; activating one runs it
 	m_list = GTK_LIST_BOX(gtk_list_box_new());
 	gtk_list_box_set_selection_mode(m_list, GTK_SELECTION_SINGLE);
 	gtk_list_box_set_activate_on_single_click(m_list, FALSE);
@@ -69,34 +70,46 @@ RecentWindow::RecentWindow(Application &app, std::vector<core::recent::Entry> en
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), clamp);
 	gtk_widget_set_vexpand(scrolled, TRUE);
 
-	// Create a New Machine… and Open
+	// Create a New Machine…, Edit, Run with Debugger and Run
 	GtkWidget *bar = gtk_action_bar_new();
 	GtkWidget *create_machine = gtk_button_new_with_mnemonic("Create a _New Machine…");
 	connect(create_machine, "clicked", [this] { m_app.new_configuration(); });
 	gtk_action_bar_pack_start(GTK_ACTION_BAR(bar), create_machine);
-	m_open = gtk_button_new_with_mnemonic("_Open");
-	gtk_widget_add_css_class(m_open, "suggested-action");
-	connect(m_open, "clicked", [this] { open_selected(); });
-	gtk_action_bar_pack_end(GTK_ACTION_BAR(bar), m_open);
+	m_run = gtk_button_new_with_mnemonic("_Run");
+	gtk_widget_add_css_class(m_run, "suggested-action");
+	connect(m_run, "clicked", [this] { open_selected(Start::run); });
+	gtk_action_bar_pack_end(GTK_ACTION_BAR(bar), m_run);
+	m_run_debug = gtk_button_new_with_mnemonic("Run with _Debugger");
+	connect(m_run_debug, "clicked", [this] { open_selected(Start::debug); });
+	gtk_action_bar_pack_end(GTK_ACTION_BAR(bar), m_run_debug);
+	m_edit = gtk_button_new_with_mnemonic("_Edit");
+	connect(m_edit, "clicked", [this] { open_selected(Start::edit); });
+	gtk_action_bar_pack_end(GTK_ACTION_BAR(bar), m_edit);
 
 	GtkWidget *toolbar = adw_toolbar_view_new();
 	adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(toolbar), header);
 	adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(toolbar), scrolled);
 	adw_toolbar_view_add_bottom_bar(ADW_TOOLBAR_VIEW(toolbar), bar);
 	adw_application_window_set_content(m_window, toolbar);
-	gtk_window_set_default_widget(GTK_WINDOW(m_window), m_open);
+	gtk_window_set_default_widget(GTK_WINDOW(m_window), m_run);
 
-	connect(m_list, "selected-rows-changed", [this] {
-		gtk_widget_set_sensitive(m_open, gtk_list_box_get_selected_row(m_list) != nullptr);
-	});
+	connect(m_list, "selected-rows-changed", [this] { update_buttons(); });
 	g_signal_connect(m_list, "row-activated", G_CALLBACK(+[](GtkListBox *, GtkListBoxRow *row, gpointer data) {
 		auto self = static_cast<RecentWindow *>(data);
 		gtk_list_box_select_row(self->m_list, row);
-		self->open_selected();
+		self->open_selected(Start::run);
 	}), this);
 
 	gtk_list_box_select_row(m_list, gtk_list_box_get_row_at_index(m_list, 0));
-	gtk_widget_set_sensitive(m_open, gtk_list_box_get_selected_row(m_list) != nullptr);
+	update_buttons();
+}
+
+void RecentWindow::update_buttons()
+{
+	bool selected = gtk_list_box_get_selected_row(m_list) != nullptr;
+	gtk_widget_set_sensitive(m_edit, selected);
+	gtk_widget_set_sensitive(m_run, selected);
+	gtk_widget_set_sensitive(m_run_debug, selected);
 }
 
 RecentWindow::~RecentWindow()
@@ -117,7 +130,7 @@ void RecentWindow::destroy()
 	gtk_window_destroy(GTK_WINDOW(m_window));
 }
 
-void RecentWindow::open_selected()
+void RecentWindow::open_selected(Start start)
 {
 	GtkListBoxRow *row = gtk_list_box_get_selected_row(m_list);
 	if (!row)
@@ -126,7 +139,10 @@ void RecentWindow::open_selected()
 	if (index < 0 || std::size_t(index) >= m_entries.size())
 		return;
 	// opening the file closes this window, and with it this object
-	m_app.open_file(Gio::File::create_for_path(m_entries[std::size_t(index)].path));
+	auto file = Gio::File::create_for_path(m_entries[std::size_t(index)].path);
+	ConfigurationWindow *window = m_app.open_file(file);
+	if (window && start != Start::edit)
+		window->run(start == Start::debug);
 }
 
 } // namespace pinesy::gtk

@@ -34,8 +34,9 @@ public:
 	ConfigurationWindow *new_configuration();
 
 	// Opens a .pinesy file: in the active window when that has no
-	// machine and no file yet, else in a new window.
-	void open_file(const Glib::RefPtr<Gio::File> &file);
+	// machine and no file yet, else in a new window. Returns the window,
+	// or nullptr when the file cannot be read.
+	ConfigurationWindow *open_file(const Glib::RefPtr<Gio::File> &file);
 
 	// The recent configurations to show, newest first, from GTK's
 	// recent files (the core's rules: files that exist, each once, at

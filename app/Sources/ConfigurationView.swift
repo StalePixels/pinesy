@@ -24,6 +24,7 @@ struct ConfigurationView: View {
     let fileURL: URL?
 
     @ObservedObject private var runner = MachineRunner.shared
+    @ObservedObject private var recentRun = RecentRun.shared
     @State private var summary: ConfigurationSummary?
     @State private var choosingMachine = false
     /// Custom was chosen for the window size, so the magnification field
@@ -154,6 +155,13 @@ struct ConfigurationView: View {
         }
         .onChange(of: document.arguments, initial: true) {
             refresh()
+        }
+        // Run or Run with Debugger in the recent configurations. The run
+        // starts after this update, when the summary is in place.
+        .onChange(of: recentRun.request, initial: true) {
+            if let request = recentRun.take(fileURL) {
+                DispatchQueue.main.async { run(debug: request.debug) }
+            }
         }
         .onChange(of: runner.running) {
             if runner.running == nil && refreshWaiting {

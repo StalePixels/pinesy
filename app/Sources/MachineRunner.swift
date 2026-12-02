@@ -45,6 +45,7 @@ final class MachineRunner: NSObject, ObservableObject, NSWindowDelegate {
         window.center()
         let continueButton = ContinueAccessory()
         window.addTitlebarAccessoryViewController(continueButton)
+        continueButton.isHidden = true
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
         self.window = window
@@ -172,7 +173,9 @@ final class MachineRunner: NSObject, ObservableObject, NSWindowDelegate {
 
 /// The machine window's Continue button, at the right of its title bar.
 /// It shows only while a CPU is stopped and waits (the Next in MAME's
-/// debugger, or the Pi), and continues them.
+/// debugger, or the Pi), and continues them. Hide it after
+/// addTitlebarAccessoryViewController(_:): the window shows an accessory
+/// that was hidden before it was added.
 final class ContinueAccessory: NSTitlebarAccessoryViewController {
     init() {
         super.init(nibName: nil, bundle: nil)
@@ -188,7 +191,6 @@ final class ContinueAccessory: NSTitlebarAccessoryViewController {
         holder.addSubview(button)
         view = holder
         layoutAttribute = .trailing
-        isHidden = true
     }
 
     required init?(coder: NSCoder) {

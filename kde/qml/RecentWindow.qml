@@ -1,6 +1,6 @@
 // The window a launch with no file to open shows when there are recent
-// configurations: the recent .pinesy files, Open, and Create a New
-// Machine…. With no recent configuration, the launch opens a new
+// configurations: the recent .pinesy files, Edit, Run, Run with
+// Debugger, and Create a New Machine…. With no recent configuration, the launch opens a new
 // configuration instead (Main.qml).
 
 import QtQuick
@@ -30,6 +30,11 @@ Kirigami.ApplicationWindow {
             app.openRecent(selectedEntry.url)
     }
 
+    function runSelected(debug) {
+        if (selectedEntry)
+            app.runRecent(selectedEntry.url, debug)
+    }
+
     Component.onCompleted: list.forceActiveFocus()
 
     pageStack.initialPage: Kirigami.ScrollablePage {
@@ -42,8 +47,8 @@ Kirigami.ApplicationWindow {
             currentIndex: 0
             keyNavigationEnabled: true
             focus: true
-            Keys.onReturnPressed: window.openSelected()
-            Keys.onEnterPressed: window.openSelected()
+            Keys.onReturnPressed: window.runSelected(false)
+            Keys.onEnterPressed: window.runSelected(false)
 
             delegate: QQC2.ItemDelegate {
                 id: row
@@ -54,7 +59,7 @@ Kirigami.ApplicationWindow {
                 onClicked: list.currentIndex = index
                 onDoubleClicked: {
                     list.currentIndex = index
-                    window.openSelected()
+                    window.runSelected(false)
                 }
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -100,11 +105,23 @@ Kirigami.ApplicationWindow {
                 }
                 Item { Layout.fillWidth: true }
                 QQC2.Button {
-                    text: i18nc("@action:button", "Open")
-                    icon.name: "document-open"
+                    text: i18nc("@action:button", "Edit")
+                    icon.name: "document-edit"
+                    enabled: window.selectedEntry !== null
+                    onClicked: window.openSelected()
+                }
+                QQC2.Button {
+                    text: i18nc("@action:button", "Run with Debugger")
+                    icon.name: "debug-run"
+                    enabled: window.selectedEntry !== null
+                    onClicked: window.runSelected(true)
+                }
+                QQC2.Button {
+                    text: i18nc("@action:button", "Run")
+                    icon.name: "media-playback-start"
                     enabled: window.selectedEntry !== null
                     highlighted: true
-                    onClicked: window.openSelected()
+                    onClicked: window.runSelected(false)
                 }
             }
         }

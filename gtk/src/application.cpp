@@ -124,12 +124,14 @@ void Application::on_startup()
 
 void Application::on_activate()
 {
+	auto windows = get_windows();
 	if (m_recent_window)
 		m_recent_window->present();
-	else if (get_windows().empty())
+	else if (windows.empty())
 		launch();
 	else
-		new_configuration();
+		// the most recently focused window comes first
+		windows.front()->present();
 }
 
 void Application::launch()
@@ -233,7 +235,7 @@ ConfigurationWindow *Application::active_configuration()
 	return window ? ConfigurationWindow::from(*window) : nullptr;
 }
 
-void Application::open_file(const Glib::RefPtr<Gio::File> &file)
+ConfigurationWindow *Application::open_file(const Glib::RefPtr<Gio::File> &file)
 {
 	// a new window becomes the active one, so take the active window first
 	Gtk::Window *active = get_active_window();
@@ -246,11 +248,12 @@ void Application::open_file(const Glib::RefPtr<Gio::File> &file)
 	{
 		window->present();
 		close_recent_window();
-		return;
+		return window;
 	}
 	if (fresh)
 		window->destroy();
 	alert("Could not open “" + file->get_basename() + "”", error, active);
+	return nullptr;
 }
 
 void Application::open()

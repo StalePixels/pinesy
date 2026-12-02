@@ -56,7 +56,7 @@ The permissions:
 | File > New (⌘N) | New Configuration in the main menu (Ctrl+N) |
 | File > Open | Open… in the main menu (Ctrl+O), with the GTK file dialog |
 | File > Open Recent | Open Recent in the main menu, with Clear Menu. The list is GTK's recent files (`recently-used.xbel`), the entries Pinesy added when it opened or saved a configuration. |
-| A launch with no document shows the recent configurations | The same: a Recent Configurations window with Open and Create a New Machine…, or a new configuration when there is no recent configuration. GNOME does not restore windows at the next launch. |
+| A launch with no document shows the recent configurations | The same: a Recent Configurations window with Edit, Run, Run with Debugger and Create a New Machine…, or a new configuration when there is no recent configuration. GNOME does not restore windows at the next launch. Activating the running app (a second start, or the desktop) does the same when it has no window, and brings the most recently focused window to the front when it has one. |
 | Documents save themselves | Save (Ctrl+S) and Save As… (Ctrl+Shift+S). Closing a window with unsaved changes asks whether to save them. An unsaved configuration has "•" before its title. |
 | The machine picker sheet | A dialog. The search button or typing starts a search. A click selects a machine; a double click, Enter or Choose chooses it. |
 | Cancel in the picker closes the window | The same. When it was the last window and no machine runs, the app quits. |

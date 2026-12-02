@@ -58,6 +58,15 @@ QtObject {
         openFromDesktop(url)
     }
 
+    // A recent configuration, run as soon as it is open, with the
+    // debugger when debug is true. One that cannot run stays open, so
+    // its window shows why.
+    function runRecent(url, debug) {
+        const window = openFromDesktop(url)
+        if (window)
+            window.document.run(debug)
+    }
+
     // A window for a .pinesy file. A file already open comes to the front.
     function openDocument(url) {
         for (const window of windows) {
@@ -72,30 +81,34 @@ QtObject {
     }
 
     // A window for a file; the recent configurations window closes when
-    // the file opens.
+    // the file opens. Returns the window, or null when the file could
+    // not be opened.
     function openWindow(url) {
         const window = addWindow(url)
-        if (!window.document.empty)
-            closeRecent()
+        if (window.document.empty)
+            return null
+        closeRecent()
+        return window
     }
 
     // A file the desktop hands over, as from a file manager. A file
     // already open comes to the front; an untouched new configuration
-    // takes the file; otherwise it opens in a new window.
+    // takes the file; otherwise it opens in a new window. Returns the
+    // window, or null when the file could not be opened.
     function openFromDesktop(url) {
         for (const window of windows) {
             if (window.document.url.toString() === url.toString()) {
                 window.raise()
                 window.requestActivate()
                 closeRecent()
-                return
+                return window
             }
         }
         for (const window of windows) {
             if (window.takeFile(url))
-                return
+                return window.document.empty ? null : window
         }
-        openWindow(url)
+        return openWindow(url)
     }
 
     // The desktop asks for the app: the newest window comes to the

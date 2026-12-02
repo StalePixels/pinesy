@@ -1,6 +1,6 @@
 // The window a launch with no file to open shows when there are recent
-// configurations: the recent .pinesy files, Open, and Create a New
-// Machine…. With no recent configuration, the launch opens a new
+// configurations: the recent .pinesy files, Edit, Run, Run with
+// Debugger, and Create a New Machine…. With no recent configuration, the launch opens a new
 // configuration instead (Application::launch).
 
 #ifndef PINESY_GTK_RECENT_WINDOW_HPP
@@ -40,9 +40,22 @@ private:
 	std::function<void()> m_closed;
 	AdwApplicationWindow *m_window = nullptr;
 	GtkListBox *m_list = nullptr;
-	GtkWidget *m_open = nullptr;
+	GtkWidget *m_edit = nullptr;
+	GtkWidget *m_run = nullptr;
+	GtkWidget *m_run_debug = nullptr;
 
-	void open_selected();
+	enum class Start
+	{
+		edit,
+		run,
+		debug,
+	};
+
+	// Opens the selected configuration. With Start::run or Start::debug,
+	// it runs as soon as it is open; one that cannot run stays open, so
+	// its window shows why.
+	void open_selected(Start start);
+	void update_buttons();
 };
 
 } // namespace pinesy::gtk

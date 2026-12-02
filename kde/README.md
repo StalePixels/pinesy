@@ -52,7 +52,7 @@ With no arguments the app starts and asks for a machine. With any arguments it r
 |---|---|
 | A configuration window for each document | A Kirigami window for each configuration |
 | File > New (Cmd+N) opens the machine picker | File > New (Ctrl+N) opens a window with the machine picker. Cancel closes the window. |
-| A launch with no document shows the recent configurations | The same: a Recent Configurations window with Open and Create a New Machine…, or a new configuration when there is no recent configuration. |
+| A launch with no document shows the recent configurations | The same: a Recent Configurations window with Edit, Run, Run with Debugger and Create a New Machine…, or a new configuration when there is no recent configuration. |
 | File > Open Recent | File > Open Recent, with Clear List. The list is in `pinesyrc`, group `Recent Files`, with the keys KDE's `KRecentFilesAction` uses (`File1`, `Name1`, …). |
 | Open and Save panels | File > Open (Ctrl+O), Save (Ctrl+S) and Save As (Ctrl+Shift+S) use Qt's file dialogs. On a Plasma desktop, Plasma's Qt platform integration supplies the KDE file dialog for these. An untouched new window takes the opened file; otherwise the file opens in a new window. |
 | Closing a document with changes | The window asks: Save, Discard or Cancel. |

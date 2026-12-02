@@ -31,6 +31,7 @@ enum Headless {
         window.contentView = view
         let continueButton = ContinueAccessory()
         window.addTitlebarAccessoryViewController(continueButton)
+        continueButton.isHidden = true
         window.isReleasedWhenClosed = false
         let closer = WindowCloser()
         window.delegate = closer
