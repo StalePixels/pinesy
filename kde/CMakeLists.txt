@@ -96,6 +96,8 @@ add_executable(pinesy-kde
 	src/desktopservice.h
 	src/document.cpp
 	src/document.h
+	src/errorviewer.cpp
+	src/errorviewer.h
 	src/headless.cpp
 	src/headless.h
 	src/machineview.cpp

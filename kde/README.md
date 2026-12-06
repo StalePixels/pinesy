@@ -65,6 +65,7 @@ With no arguments the app starts and asks for a machine. With any arguments it r
 | Machine > Release Pointer / Grab Pointer (⇧⌘M) | Machine > Release Pointer / Grab Pointer (Ctrl+Shift+M). The pointer is not held on KDE, so Release Pointer only stops the machine's mouse input, until Grab Pointer or a click in the view. In the machine's window the key goes to MAME, as MAME's UI Release Pointer key. |
 | Machine > Clear NVRAM… | Machine > Clear NVRAM…, not available while a machine runs. A dialog asks to confirm. |
 | Machine > Copy Command Line | Machine > Copy Command Line, and a button under the command line |
+| Machine > Error Viewer | Machine > Error Viewer, always available. The window is a read-only, monospaced text view. |
 | Settings window | Settings > Configure Pi/Ne-Sy: a window with a General page and a Debugger page |
 | Settings in UserDefaults | Settings in KConfig, in `pinesyrc` |
 | Data folder `~/Library/Application Support/Pinesy` | Data folder `~/.local/share/pinesy` (`QStandardPaths::AppDataLocation`) |

@@ -80,6 +80,7 @@ add_custom_target(pinesy_schemas ALL DEPENDS "${_pinesy_schema_dir}/gschemas.com
 add_executable(pinesy_gtk
 	src/application.cpp
 	src/configuration_window.cpp
+	src/error_viewer.cpp
 	src/machine_picker.cpp
 	src/machine_runner.cpp
 	src/main.cpp

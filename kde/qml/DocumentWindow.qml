@@ -173,6 +173,11 @@ Kirigami.ApplicationWindow {
                 enabled: !window.document.empty
                 onTriggered: window.document.copyCommandLine()
             }
+            QQC2.Action {
+                text: i18nc("@action", "Error Viewer")
+                icon.name: "dialog-error"
+                onTriggered: ErrorViewer.show()
+            }
         }
         QQC2.Menu {
             title: i18nc("@title:menu", "Settings")

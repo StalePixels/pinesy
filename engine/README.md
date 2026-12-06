@@ -32,3 +32,7 @@ The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` i
 ## Machine descriptions
 
 `pinesy_list_machines()` and `pinesy_describe()` return JSON and start no machine. `pinesy_describe()` builds the machine configuration from a command line, slot options included, as a run would, and reports its slots, BIOS sets and media. MAME's `-listxml` cannot do this: it takes no slot options, so it cannot describe a machine with devices fitted, and it gives a slot only its name, with no description for a label.
+
+## stderr
+
+The front ends call `pinesy_stderr_capture()` at start-up, for their Error Viewer windows. `osd/pinesystderr.cpp` puts a pipe on file descriptor 2 and runs a thread that passes every byte on to the original stderr, then keeps a copy for the process's life. It catches every thread's writes, QEMU's included. Headless runs never call it. `include/pinesy.h` gives the limit on the kept text and the listener's rules.

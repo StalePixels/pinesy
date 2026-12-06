@@ -67,6 +67,7 @@ The permissions:
 | Machine > Release Pointer / Grab Pointer (⇧⌘M) | Release Pointer / Grab Pointer in the main menu (Ctrl+Shift+M), enabled while a machine runs. The pointer is not held on GNOME, so Release Pointer only stops the machine's mouse input, until Grab Pointer or a click in the view. In the machine's window the key goes to MAME, as MAME's UI Release Pointer key. |
 | Machine > Clear NVRAM… | Clear NVRAM… in the main menu, under Grab Pointer, not available while a machine runs. An alert dialog asks to confirm, with Clear NVRAM as a destructive button. |
 | Machine > Copy Command Line | Copy Command Line in the main menu (Ctrl+Shift+C), and the copy button by the command line |
+| Machine > Error Viewer | Error Viewer in the main menu, under Copy Command Line, always available. The window is a read-only, monospaced text view. |
 | Settings (UserDefaults) | Preferences in the main menu (Ctrl+,), stored with GSettings |
 | Debugger windows | MAME's GTK debugger |
 | An alert when MAME stops with an error | A libadwaita alert dialog with MAME's error lines |

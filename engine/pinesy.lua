@@ -54,7 +54,7 @@ function maintargetosdoptions(_target,_subtarget)
 
 	-- nothing inside MAME calls the C interface, so name each function
 	-- to keep the linker from leaving pinesymain.o out of the archive
-	local exports = { "run", "request_exit", "reset", "key", "char", "mouse_inside", "mouse_move", "mouse_button", "mouse_wheel", "list_machines", "describe" }
+	local exports = { "run", "request_exit", "reset", "key", "char", "mouse_inside", "mouse_move", "mouse_button", "mouse_wheel", "list_machines", "describe", "stderr_capture" }
 
 	if PINESY_MACOS then
 		targetextension ".dylib"
@@ -211,6 +211,7 @@ project ("osd_" .. _OPTIONS["osd"])
 		MAME_DIR .. "../engine/include/pinesy.h",
 		MAME_DIR .. "../engine/osd/pinesymain.cpp",
 		MAME_DIR .. "../engine/osd/pinesyinfo.cpp",
+		MAME_DIR .. "../engine/osd/pinesystderr.cpp",
 		MAME_DIR .. "../engine/osd/pinesyopts.h",
 		MAME_DIR .. "../engine/osd/hostmonitor.cpp",
 		MAME_DIR .. "../engine/osd/hostmonitor.h",

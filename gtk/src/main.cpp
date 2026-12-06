@@ -1,9 +1,11 @@
 // Entry point. With arguments, pinesy runs MAME headless with that
 // command line and exits with MAME's exit code. Without arguments it
-// starts the app. The one exception is --gapplication-service, which
-// D-Bus activation passes to start the app as a service.
+// starts the app, which keeps its stderr for the Error Viewer. The one
+// exception is --gapplication-service, which D-Bus activation passes to
+// start the app as a service.
 
 #include "application.hpp"
+#include "error_viewer.hpp"
 #include "machine_runner.hpp"
 #include "settings.hpp"
 
@@ -39,6 +41,7 @@ int main(int argc, char *argv[])
 		return run_headless_in_window(*core, arguments);
 	}
 
+	error_viewer::start();
 	auto app = Application::create(settings);
 	return app->run(service ? argc : 1, argv);
 }

@@ -205,6 +205,48 @@ int pinesy_frame_rect(int frame_width, int frame_height, int view_width, int vie
 // function.
 void pinesy_focus(int focused);
 
+// The process's stderr, for the front ends' Error Viewer. Everything
+// the process writes to file descriptor 2, from any thread, is kept:
+// MAME's messages, the nextpi card's QEMU and the toolkit's own. The
+// store lives as long as the process, across runs, so the text of a
+// Pi that runs on after one run ends is there too.
+//
+// The store keeps the newest text, at most PINESY_STDERR_LIMIT bytes:
+// when new text takes it past that, the oldest text is dropped, from
+// the start of a line, down to three quarters of the limit.
+#define PINESY_STDERR_LIMIT 1048576   // 1 MiB
+
+// Receives new stderr text: length bytes at text, which is not
+// NUL-terminated and is valid only during the call. Each piece ends on
+// a UTF-8 character boundary. total is the number of bytes the store
+// has taken since the capture started, this piece included, as
+// pinesy_stderr_text() returns it.
+typedef void (*pinesy_stderr_fn)(void *context, const char *text, int length, unsigned long long total);
+
+// Starts the capture: a pipe replaces file descriptor 2, and a thread
+// of its own passes every byte on to the original stderr unchanged
+// before it keeps a copy. The front ends call it once, at the start of
+// the app; a headless run does not, and keeps stderr as it is. Further
+// calls do nothing. Returns 1 while the capture runs, 0 when it could
+// not start. At exit, stderr goes back to the original, and text still
+// in the pipe gets up to half a second to reach it. Text written just
+// before the process crashes or is killed can miss the original
+// stderr.
+int pinesy_stderr_capture(void);
+
+// The kept text: calls fn with it, NUL-terminated, valid only during
+// the call. Returns the total (see pinesy_stderr_fn) at the end of that
+// text, so a window that takes the text and then listens adds only the
+// part of each piece past that total. Without a capture, fn gets empty
+// text and the return is 0. fn may be null.
+unsigned long long pinesy_stderr_text(pinesy_text_fn fn, void *context);
+
+// Sets the one listener for new stderr text, or none (fn null). It is
+// called on the capture's thread, after the text is in the store, and
+// must not write to stderr. A call already under way can still come
+// after a change. Does nothing without a capture.
+void pinesy_stderr_listen(pinesy_stderr_fn fn, void *context);
+
 // Every driver in the library, as one JSON array. Each driver has
 // name, description, manufacturer, year, cloneof (or null),
 // sourcefile, unofficial, status (good, imperfect or preliminary,

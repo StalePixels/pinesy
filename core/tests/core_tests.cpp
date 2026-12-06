@@ -10,6 +10,7 @@
 //                       configurations, checking and the fixed
 //                       options
 //  core_tests headless  one headless run with -video none
+//  core_tests stderr    the engine's stderr capture
 //
 //  The expected values are the rules in public/app/README.md.
 //  Values that come from MAME's own data (driver names, years,
@@ -26,11 +27,17 @@
 #include "json.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 using namespace pinesy::core;
 using Strings = std::vector<std::string>;
@@ -1005,6 +1012,136 @@ int run_headless()
 	return 0;
 }
 
+// The engine's stderr capture (pinesy_stderr_* in pinesy.h). The
+// original stderr is a file in the data folder, so the test can read
+// back what was passed on. The capture lasts for the process, so this
+// mode runs in a process of its own.
+std::string s_heard;              // the listener's pieces, joined
+unsigned long long s_heard_total = 0;
+bool s_split_piece = false;       // a piece ended inside a UTF-8 character
+std::mutex s_heard_lock;
+
+void heard(void *, const char *text, int length, unsigned long long total)
+{
+	std::lock_guard<std::mutex> guard(s_heard_lock);
+	s_heard.append(text, size_t(length));
+	s_heard_total = total;
+	const unsigned char last = static_cast<unsigned char>(text[length - 1]);
+	if (last >= 0xc0)
+		s_split_piece = true;
+}
+
+void receive_copy(void *context, const char *text)
+{
+	*static_cast<std::string *>(context) = text;
+}
+
+void write_stderr(const std::string &text)
+{
+	size_t done = 0;
+	while (done < text.size())
+	{
+		const ssize_t n = write(STDERR_FILENO, text.data() + done, text.size() - done);
+		if (n <= 0) return;
+		done += size_t(n);
+	}
+}
+
+// Waits up to 10 seconds for the listener to have heard total bytes.
+bool wait_heard(unsigned long long total)
+{
+	for (int i = 0; i < 1000; i++)
+	{
+		{
+			std::lock_guard<std::mutex> guard(s_heard_lock);
+			if (s_heard_total >= total) return true;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	return false;
+}
+
+int run_stderr()
+{
+	std::string copy = "unchanged";
+	check(pinesy_stderr_text(receive_copy, &copy) == 0 && copy.empty(), "before the capture, the kept text is empty");
+
+	std::filesystem::create_directories(PINESY_TEST_DATA);
+	const std::string original_path = std::string(PINESY_TEST_DATA) + "/stderr-original.txt";
+	const int original = open(original_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (original < 0 || dup2(original, STDERR_FILENO) < 0)
+	{
+		check(false, "the test can put a file on stderr");
+		return 0;
+	}
+	close(original);
+
+	check(pinesy_stderr_capture() == 1, "the capture starts");
+	check(pinesy_stderr_capture() == 1, "a second call finds the capture running");
+	pinesy_stderr_listen(heard, nullptr);
+
+	// writes from this thread and another, and a character split
+	// across two writes
+	std::string expected = "first line\n";
+	write_stderr("first line\n");
+	std::thread([] { write_stderr("from another thread\n"); }).join();
+	expected += "from another thread\n";
+	check(wait_heard(expected.size()), "the listener hears text from both threads");
+	write_stderr("caf\xc3");
+	std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	write_stderr("\xa9\n");
+	expected += "caf\xc3\xa9\n";
+	check(wait_heard(expected.size()), "the listener hears the split character");
+
+	unsigned long long total = pinesy_stderr_text(receive_copy, &copy);
+	check(copy == expected, "the kept text is everything written");
+	check(total == expected.size(), "the total counts every byte: " + std::to_string(total));
+	{
+		std::lock_guard<std::mutex> guard(s_heard_lock);
+		check(s_heard == expected, "the listener's pieces join to everything written");
+		check(!s_split_piece, "no piece ends inside a UTF-8 character");
+	}
+
+	// a flood: more than the limit, in lines of 100 bytes
+	const int lines = PINESY_STDERR_LIMIT / 100 + 2000;
+	std::string flood;
+	for (int i = 0; i < lines; i++)
+	{
+		char line[101];
+		std::snprintf(line, sizeof(line), "line %07d %086d\n", i, 0);
+		flood += line;
+	}
+	write_stderr(flood);
+	expected += flood;
+	check(wait_heard(expected.size()), "the listener hears the flood");
+	total = pinesy_stderr_text(receive_copy, &copy);
+	check(total == expected.size(), "the total counts the dropped text too");
+	check(copy.size() <= PINESY_STDERR_LIMIT, "the kept text stays within the limit: " + std::to_string(copy.size()));
+	check(copy.size() >= PINESY_STDERR_LIMIT / 2, "the kept text keeps the newest half of the limit at least");
+	check(expected.compare(expected.size() - copy.size(), copy.size(), copy) == 0, "the kept text is the newest text");
+	check(copy.compare(0, 5, "line ") == 0, "the kept text starts at the start of a line");
+
+	// the original stderr got every byte
+	std::string passed;
+	for (int i = 0; i < 1000 && passed.size() < expected.size(); i++)
+	{
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::FILE *f = std::fopen(original_path.c_str(), "rb");
+		passed.clear();
+		if (f)
+		{
+			char buffer[65536];
+			size_t n;
+			while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) passed.append(buffer, n);
+			std::fclose(f);
+		}
+	}
+	check(passed == expected, "the original stderr gets every byte, unchanged");
+
+	pinesy_stderr_listen(nullptr, nullptr);
+	return 0;
+}
+
 } // anonymous namespace
 
 int main(int argc, char **argv)
@@ -1012,9 +1149,10 @@ int main(int argc, char **argv)
 	std::string mode = argc > 1 ? argv[1] : "rules";
 	if (mode == "rules") run_rules();
 	else if (mode == "headless") run_headless();
+	else if (mode == "stderr") run_stderr();
 	else
 	{
-		std::fprintf(stderr, "usage: core_tests rules | headless\n");
+		std::fprintf(stderr, "usage: core_tests rules | headless | stderr\n");
 		return 2;
 	}
 	std::printf("%s: %d checks, %d failed\n", mode.c_str(), s_checks, s_failed);

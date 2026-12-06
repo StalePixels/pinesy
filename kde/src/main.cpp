@@ -1,9 +1,10 @@
 // Pinesy for KDE Plasma. With arguments, it runs MAME headless with that
 // command line and exits with MAME's exit code. Without, it starts the
-// app.
+// app, which keeps its stderr for the Error Viewer.
 
 #include "core.h"
 #include "desktopservice.h"
+#include "errorviewer.h"
 #include "headless.h"
 #include "updates.h"
 
@@ -59,6 +60,7 @@ int main(int argc, char **argv)
 		return code;
 	}
 
+	ErrorViewer::start();
 	QApplication app(argc, argv);
 	KLocalizedString::setApplicationDomain("pinesy-kde");
 

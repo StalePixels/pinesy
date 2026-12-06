@@ -1,6 +1,7 @@
 #include "application.hpp"
 
 #include "configuration_window.hpp"
+#include "error_viewer.hpp"
 #include "recent_window.hpp"
 #include "settings.hpp"
 #include "settings_dialog.hpp"
@@ -100,6 +101,7 @@ void Application::on_startup()
 		hard_reset->set_enabled(m_runner.running());
 		toggle_pointer->set_enabled(m_runner.running());
 	});
+	add_action("error-viewer", [this] { error_viewer::show(*this); });
 	add_action("quit", [this] { quit_app(); });
 
 	set_accel_for_action("app.new", "<Control>n");

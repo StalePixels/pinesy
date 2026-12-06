@@ -57,6 +57,7 @@ struct MachineCommands: Commands {
             Divider()
             Button("Copy Command Line") { actions?.copyCommandLine() }
                 .disabled(actions == nil)
+            Button("Error Viewer") { ErrorViewer.shared.show() }
         }
     }
 }
