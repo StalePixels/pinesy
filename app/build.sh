@@ -13,6 +13,11 @@
 # same for objcopy-pinesy, the objcopy that makes Z80 ELF symbol files for
 # gdb-pinesy (default: build/gdb/install/bin/objcopy-pinesy).
 #
+# PI_BIN overrides pinesy-pi, the program that runs the nextpi card's Pi
+# (default: mame/build/pinesy-pi in this repo, which ../build-mame.sh
+# builds). It goes in Contents/MacOS, where the engine looks for it, and
+# loads QEMU's libraries from Contents/Frameworks.
+#
 # The core, libpinesy.dylib, is compiled from ../core/src into
 # <output-dir>/core, linked against the engine library.
 #
@@ -34,7 +39,8 @@
 # The bundle is signed ad hoc. With CODESIGN_IDENTITY, it is signed with
 # that identity instead (from CODESIGN_KEYCHAIN, when set), with the
 # hardened runtime, a secure timestamp and Pinesy.entitlements on the
-# executable, as notarisation needs.
+# executable and on pinesy-pi, as notarisation needs. QEMU in pinesy-pi
+# needs their JIT entitlements.
 
 set -euo pipefail
 
@@ -43,6 +49,7 @@ out=${1:-$here/build}
 mame_lib=${MAME_LIB:-$here/../mame/libmame_pinesy.dylib}
 gdb_bin=${GDB_BIN:-$here/../build/gdb/install/bin/gdb-pinesy}
 objcopy_bin=${OBJCOPY_BIN:-$here/../build/gdb/install/bin/objcopy-pinesy}
+pi_bin=${PI_BIN:-$here/../mame/build/pinesy-pi}
 
 sparkle=${SPARKLE_DIR:-$("$here/sparkle.sh")}
 track=${PINESY_BUILD_TRACK:-}
@@ -145,6 +152,12 @@ if [ ! -x "$objcopy_bin" ]; then
 fi
 cp "$objcopy_bin" "$contents/MacOS/objcopy-pinesy"
 chmod u+w "$contents/MacOS/objcopy-pinesy"
+if [ ! -x "$pi_bin" ]; then
+	echo "build.sh: $pi_bin is missing; run ../build-mame.sh" >&2
+	exit 1
+fi
+cp "$pi_bin" "$contents/MacOS/pinesy-pi"
+chmod u+w "$contents/MacOS/pinesy-pi"
 
 # the libraries a Mach-O file loads, without its own install name
 dependencies() {
@@ -169,6 +182,24 @@ chmod u+w "$frameworks/$(basename "$mame_lib")" "$frameworks/libpinesy.dylib"
 
 # Copy each library's own dependencies until none are left to copy.
 pending="$frameworks/$(basename "$mame_lib") $frameworks/libpinesy.dylib"
+
+# pinesy-pi loads QEMU's libraries from Contents/Frameworks
+pi=$contents/MacOS/pinesy-pi
+otool -l "$pi" | awk '/cmd LC_RPATH/ {getline; getline; print $2}' | while read -r rpath; do
+	install_name_tool -delete_rpath "$rpath" "$pi" 2>/dev/null
+done
+install_name_tool -add_rpath @executable_path/../Frameworks "$pi"
+for dep in $(dependencies "$pi"); do
+	is_system "$dep" && continue
+	depname=$(basename "$dep")
+	install_name_tool -change "$dep" "@rpath/$depname" "$pi" 2>/dev/null
+	case "$dep" in @rpath/*) continue ;; esac
+	if [ ! -e "$frameworks/$depname" ]; then
+		cp -L "$dep" "$frameworks/$depname"
+		chmod u+w "$frameworks/$depname"
+		pending="$pending $frameworks/$depname"
+	fi
+done
 while [ -n "$pending" ]; do
 	next=""
 	for lib in $pending; do
@@ -197,7 +228,7 @@ while [ -n "$pending" ]; do
 done
 
 # a reference left outside the bundle would load from the build machine
-for bin in "$contents/MacOS/Pinesy" "$contents/MacOS/gdb-pinesy" "$contents/MacOS/objcopy-pinesy" "$frameworks"/*.dylib; do
+for bin in "$contents/MacOS/Pinesy" "$contents/MacOS/gdb-pinesy" "$contents/MacOS/objcopy-pinesy" "$contents/MacOS/pinesy-pi" "$frameworks"/*.dylib; do
 	for dep in $(dependencies "$bin"); do
 		if ! is_system "$dep" && [ "${dep#@rpath/}" = "$dep" ]; then
 			echo "build.sh: $bin still loads $dep" >&2
@@ -221,6 +252,7 @@ for lib in "$frameworks"/*.dylib; do
 done
 "${sign[@]}" "$contents/MacOS/gdb-pinesy"
 "${sign[@]}" "$contents/MacOS/objcopy-pinesy"
+"${sign[@]}" --entitlements "$here/Pinesy.entitlements" "$contents/MacOS/pinesy-pi"
 sparkle_b=$frameworks/Sparkle.framework/Versions/B
 "${sign[@]}" "$sparkle_b/XPCServices/Installer.xpc"
 "${sign[@]}" --preserve-metadata=entitlements "$sparkle_b/XPCServices/Downloader.xpc"

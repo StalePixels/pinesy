@@ -20,6 +20,9 @@
 # The libraries never share objects, because GENie does not recompile
 # when only a define changes. All of them link the one QEMU build in
 # mame/build/qemu.
+#
+# After the engine, it builds pinesy-pi, the program that runs the
+# nextpi card's Pi, into mame/build (engine/pi/build.sh).
 # bash 3.2 and BSD tools.
 
 set -e
@@ -124,6 +127,8 @@ esac
 
 echo "build-mame: SOURCES=$sources"
 cd "$mame"
-exec make REGENIE=1 PRECOMPILE=0 -j"$jobs" PYTHON_EXECUTABLE=python3 TOOLS=0 OSD=pinesy \
+make REGENIE=1 PRECOMPILE=0 -j"$jobs" PYTHON_EXECUTABLE=python3 TOOLS=0 OSD=pinesy \
 	"OVERRIDE_CC=ccache clang" "OVERRIDE_CXX=ccache clang++" "ARCHOPTS=$archopts" \
 	SOURCES="$sources" "${extra[@]}" "$@"
+
+"$here/engine/pi/build.sh" "$mame"

@@ -14,8 +14,8 @@
 #include "pinesy.h"
 #include "pinesyopts.h"
 
-// QEMU, for the nextpi card's Pi
-#include "../../qemu/include/pinesy/bridge.h"
+// the nextpi card's Pi
+#include "../pi/pinesy_pi.h"
 
 // MAME headers
 #include "emu.h"
@@ -64,10 +64,11 @@ bool s_next_stopped = false;
 bool s_host_stopped = false;
 
 // Tells the host when a CPU stops or none is stopped any more. The Pi's
-// state is read from QEMU at each call; outside a run, no CPU counts.
+// state is read from the Pi link at each call; outside a run, no CPU
+// counts.
 void pinesy_update_stopped(bool running)
 {
-	const bool stopped = running && (s_next_stopped || pinesy_bridge_waiting());
+	const bool stopped = running && (s_next_stopped || pinesy_pi_waiting());
 	if (stopped == s_host_stopped)
 		return;
 	s_host_stopped = stopped;
@@ -161,7 +162,7 @@ public:
 		if (s_next_stopped && !((machine().debug_flags & DEBUG_FLAG_ENABLED) && machine().debugger().cpu().is_stopped()))
 			s_next_stopped = false;
 
-		// the Pi stops and runs on QEMU's thread
+		// the Pi stops and runs in its own process
 		pinesy_update_stopped(true);
 	}
 
@@ -308,6 +309,10 @@ extern "C" int pinesy_run(int argc, const char *const argv[], const pinesy_host 
 	const int res = emulator_info::start_frontend(options, osd, args);
 	s_running = false;
 	s_exit_pending = false;
+
+	// a Pi kept through a hard reset into a machine without the nextpi
+	// card ends with the run, as every Pi does
+	pinesy_pi_stop();
 
 	if (output)
 		osd_output::pop(output.get());
@@ -517,8 +522,8 @@ extern "C" int pinesy_continue(void)
 	if (!s_running || osd_common_t::window_list().empty())
 		return 0;
 
-	// the Pi runs on QEMU's thread, and starts there soon after
-	const bool pi = pinesy_bridge_continue();
+	// the Pi runs in its own process, and starts there soon after
+	const bool pi = pinesy_pi_continue();
 
 	running_machine &machine = osd_common_t::window_list().front()->machine();
 	if (!(machine.debug_flags & DEBUG_FLAG_ENABLED) || !machine.debugger().cpu().is_stopped())

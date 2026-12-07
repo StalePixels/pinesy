@@ -92,7 +92,7 @@ Pinesy --paused-pi -- tbblue -rs232_rpi nextpi -pi nextpi.img -pi_gdb_port 2160
 
 Then connect with `target remote 127.0.0.1:2160`.
 
-QEMU starts once in each Pinesy process, when the Pi's SD card image loads, and the options take effect at that moment only. When the port is in use at any address of the host, or is the Next's GDB port, the image does not load, and MAME says why.
+Each run starts its own Pi when the Pi's SD card image loads, and the options take effect at that moment. A hard reset keeps the Pi that runs. When the port is in use at any address of the host, or is the Next's GDB port, the image does not load, and MAME says why.
 
 A client that connects stops the Pi, and `detach` lets it run. A client that closes its connection without `detach` leaves the Pi stopped until a client or the Continue button continues it.
 
@@ -113,7 +113,7 @@ The machine window shows a Continue button while the Next is stopped in MAME's d
 ## Limits
 
 - `kill` from a client of the Next makes MAME exit, and the run ends.
-- `kill` from a client of the Pi stops QEMU. The Pi stays off until Pinesy starts again. The Next runs on.
+- `kill` from a client of the Pi stops QEMU. The Pi stays off until the run ends, hard resets included. The Next runs on.
 - A client of the Pi that closes its connection without `detach` leaves the Pi stopped.
 - In the app, the stubs run only with Run with Debugger. On the command line, MAME's stub needs `-debug -debugger gdbstub`, and the Pi's stub needs only `-pi_gdb_port`.
 - The client must know the Z80 and ARM. Use `gdb-pinesy`, or another GDB built with both targets.

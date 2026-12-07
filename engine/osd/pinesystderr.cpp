@@ -9,8 +9,9 @@
 //  reader thread passes every byte it reads to the original
 //  stderr unchanged, then keeps a copy in a store that lives as
 //  long as the process. Every thread's writes to fd 2 go
-//  through the pipe: MAME's, the nextpi card's QEMU thread's,
-//  the toolkit's.
+//  through the pipe: MAME's, the toolkit's. pinesy-pi, which
+//  runs the nextpi card's Pi, writes to the same pipe: it gets
+//  the process's fd 2 when it starts (../pi/pi_link.h).
 //
 //============================================================
 

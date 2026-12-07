@@ -11,8 +11,8 @@
 #   gdb  pinesy-gdb  gdb-pinesy and objcopy-pinesy, from build/gdb/install/bin
 #
 # Both apps depend on pinesy-gdb, and each keeps its own libpinesy,
-# engine and resources folder (lib/<name>, share/<name>), so both can be
-# installed at once. The app is installed into a staging folder with
+# engine, pinesy-pi and resources folder (lib/<name>, share/<name>), so
+# both can be installed at once. The app is installed into a staging folder with
 # cmake --install and the prefix /usr. The D-Bus service file then names
 # /usr/bin, and the compiled schemas file is left out: the system
 # compiles its schemas when the package is installed.
@@ -80,7 +80,7 @@ else
 	fi
 	binaries=("$stage/usr/bin/$package")
 	libdir=$(dirname "$(find "$stage/usr/lib" -name libpinesy.so | head -1)")
-	binaries+=("$libdir"/*.so)
+	binaries+=("$libdir"/*.so "$libdir/pinesy-pi")
 	private=(-l"$libdir")
 fi
 

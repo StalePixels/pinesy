@@ -23,6 +23,14 @@ The Linux OSD does not use MAME's SDL OSD, because SDL owns its windows and cann
 - Sound: MAME's PortAudio module by default, which plays to ALSA's default device. Its PulseAudio module with `-sound pulse`, and its PipeWire module with `-sound pipewire`.
 - Joysticks: `osd/input_evdev.cpp` reads `/dev/input/event*` and needs no library. It is the default joystick provider (`-joystickprovider evdev`; `none` turns joysticks off). The user needs read access to the device nodes; udev gives it to the user at the active local session through the `uaccess` tag.
 
+## The Pi
+
+The nextpi card's Pi is QEMU's `raspi0`, run by `pinesy-pi`, a program of its own: one process for each load of a Pi SD image. `pi/pinesy_pi_main.cpp` is the program, and `pi/build.sh`, which `../build-mame.sh` runs after the engine, links it with the QEMU build in `../mame/build/qemu` and writes it to `../mame/build/pinesy-pi`. `pi/pi_client.cpp`, in the engine, starts and stops it; `pi/pinesy_pi.h` is what the card and the OSD call. The engine looks for `pinesy-pi` beside the engine library, then in `../MacOS` from it (the macOS bundle), then in `build` from it (the engine in the MAME tree).
+
+`pi/pi_link.h` says what passes between the two processes. The Pi's UART is a socket pair, with QEMU at one end and the card at the other. A control socket carries the SPI bytes, which QEMU waits for, and the Continue button. Shared memory carries the I2S frames and whether the Pi waits.
+
+The card starts a Pi when its image loads, and stops it when the image unloads, except for a hard reset, which keeps the Pi that runs. The engine also stops the Pi when a run ends. `pinesy-pi` stops QEMU and exits when its control socket ends: when the engine closes it, or when the engine's process ends in any way, a crash or `kill -9` included, as the system then closes the socket. The engine stops only the process it started: it closes the socket, waits up to 3 seconds, then kills that PID.
+
 ## Debugger windows
 
 The macOS engine has MAME's Cocoa debugger. On Linux, a build without debugger windows links neither GTK nor Qt. `build-mame.sh --gtk` builds `libmame_pinesy_gtk.so`, with the GTK debugger in `../debuggers/gtk`, a GTK port of MAME's Qt debugger. `build-mame.sh --qt` builds `libmame_pinesy_qt.so`, with MAME's Qt debugger, which shares the KDE app's `QApplication`.
@@ -35,4 +43,4 @@ The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` i
 
 ## stderr
 
-The front ends call `pinesy_stderr_capture()` at start-up, for their Error Viewer windows. `osd/pinesystderr.cpp` puts a pipe on file descriptor 2 and runs a thread that passes every byte on to the original stderr, then keeps a copy for the process's life. It catches every thread's writes, QEMU's included. Headless runs never call it. `include/pinesy.h` gives the limit on the kept text and the listener's rules.
+The front ends call `pinesy_stderr_capture()` at start-up, for their Error Viewer windows. `osd/pinesystderr.cpp` puts a pipe on file descriptor 2 and runs a thread that passes every byte on to the original stderr, then keeps a copy for the process's life. It catches every thread's writes, and those of `pinesy-pi`, which gets the same file descriptor 2 when it starts. Headless runs never call it. `include/pinesy.h` gives the limit on the kept text and the listener's rules.

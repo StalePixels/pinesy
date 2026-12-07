@@ -10,7 +10,7 @@ To build and run it, see [docs/build-linux.md](../docs/build-linux.md).
 
 The core needs a resources folder. It holds the bundled ROM sets in `roms`, and MAME's search folders (`hash`, `plugins` and the others the core names).
 
-An installed copy uses `../share/pinesy-kde/resources`, next to its own folder, and loads `libpinesy.so` and the engine from `../lib/pinesy-kde`. `cmake --install` fills it with `../cmake/install-resources.sh`, and installs the app, `libpinesy.so`, the engine library, the `.desktop` file, the MIME type, the D-Bus service file and the app icon ([docs/build-linux.md](../docs/build-linux.md), "Install a build").
+An installed copy uses `../share/pinesy-kde/resources`, next to its own folder, and loads `libpinesy.so` and the engine from `../lib/pinesy-kde`, where the engine also finds `pinesy-pi`, the program that runs the Pi. `cmake --install` fills it with `../cmake/install-resources.sh`, and installs the app, `libpinesy.so`, the engine library, `pinesy-pi`, the `.desktop` file, the MIME type, the D-Bus service file and the app icon ([docs/build-linux.md](../docs/build-linux.md), "Install a build").
 
 When that folder does not exist, as in a run from the build folder, the app uses the folder in the cache variable `PINESY_RESOURCES_FOLDER`. Its default is `<build-dir>/resources`, which CMake makes at configure time with symbolic links to `../roms` and to MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders in `../mame`. These are the folders `../app/build.sh` copies into the macOS bundle.
 

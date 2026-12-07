@@ -1,13 +1,15 @@
 # The install rules the GNOME app and the KDE app share: the core, the
-# engine and the resources folder, beside the app.
+# engine, pinesy-pi and the resources folder, beside the app.
 #
 #   pinesy_install(<app target> NAME <name> BINDIR <dir> LIBDIR <dir> DATADIR <dir>)
 #
 # The three folders are relative to the install prefix. The app goes in
-# BINDIR (the caller installs it), libpinesy and the engine library in
-# LIBDIR/<name>, and the resources folder in DATADIR/<name>/resources,
-# filled by install-resources.sh. Each app has its own <name> (pinesy,
-# pinesy-kde), so both can be installed in one prefix.
+# BINDIR (the caller installs it), libpinesy, the engine library and
+# pinesy-pi (the program that runs the nextpi card's Pi, which the engine
+# looks for beside itself) in LIBDIR/<name>, and the resources folder,
+# filled by install-resources.sh, in DATADIR/<name>/resources. Each app
+# has its own <name> (pinesy, pinesy-kde), so both can be installed in
+# one prefix.
 #
 # An installed copy loads its libraries from beside itself: the app's
 # RUNPATH is $ORIGIN/<LIBDIR/name from BINDIR>, libpinesy's is $ORIGIN,
@@ -25,6 +27,7 @@ set(_pinesy_install_resources "${CMAKE_CURRENT_LIST_DIR}/install-resources.sh")
 set(PINESY_BUILD_TRACK "" CACHE STRING "The track a CI build is published to: ci, nightly or release")
 set(PINESY_BUILD_VERSION "" CACHE STRING "The version of a CI build")
 set(PINESY_BUILD_KIND "" CACHE STRING "How a CI build is delivered and updated: flatpak or deb")
+set(PINESY_PI_PROGRAM "${CMAKE_CURRENT_LIST_DIR}/../mame/build/pinesy-pi" CACHE FILEPATH "pinesy-pi, the program that runs the nextpi card's Pi")
 
 function(pinesy_install app)
 	cmake_parse_arguments(ARG "" "NAME;BINDIR;LIBDIR;DATADIR" "" ${ARGN})
@@ -43,6 +46,10 @@ function(pinesy_install app)
 
 	install(TARGETS pinesy LIBRARY DESTINATION "${_libdir}")
 	install(PROGRAMS "${PINESY_ENGINE_LIBRARY}" DESTINATION "${_libdir}")
+	if(NOT EXISTS "${PINESY_PI_PROGRAM}")
+		message(FATAL_ERROR "pinesy-pi is not there: ${PINESY_PI_PROGRAM}. Build the engine first (build-mame.sh), or set PINESY_PI_PROGRAM.")
+	endif()
+	install(PROGRAMS "${PINESY_PI_PROGRAM}" DESTINATION "${_libdir}")
 	install(CODE "execute_process(
 		COMMAND \"${_pinesy_install_resources}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${_resdir}\"
 		COMMAND_ERROR_IS_FATAL ANY)")

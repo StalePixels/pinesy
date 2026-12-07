@@ -5,7 +5,7 @@
 //  pinesyopts.h - options that Pinesy adds to MAME's
 //
 //  The nextpi card (mame/src/devices/bus/rs232/nextpi.cpp) reads
-//  the Pi options by name when it starts QEMU, once per process.
+//  the Pi options by name each time it starts the Pi.
 //  A build of the card with another OSD has no such options, and
 //  its Pi has no GDB stub.
 //

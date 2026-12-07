@@ -209,6 +209,9 @@ project ("osd_" .. _OPTIONS["osd"])
 
 	files {
 		MAME_DIR .. "../engine/include/pinesy.h",
+		MAME_DIR .. "../engine/pi/pinesy_pi.h",
+		MAME_DIR .. "../engine/pi/pi_client.cpp",
+		MAME_DIR .. "../engine/pi/pi_link.h",
 		MAME_DIR .. "../engine/osd/pinesymain.cpp",
 		MAME_DIR .. "../engine/osd/pinesyinfo.cpp",
 		MAME_DIR .. "../engine/osd/pinesystderr.cpp",
