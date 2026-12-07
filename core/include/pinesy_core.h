@@ -417,7 +417,8 @@ char *pinesy_core_write_document(const char *machine, const char *arguments, int
 char *pinesy_core_debug_arguments(const pinesy_core *core, const char *arguments, int debug);
 
 // The whole command line a run gives MAME, as a JSON array: the
-// fixed options, the configuration, the mouse option, then the
+// fixed options, "-oslog" (MAME's error log goes to stderr, which the
+// app keeps for its Error Viewer), the configuration, the mouse option, then the
 // debugger options when debug is not 0, then "-pi_gdb_wait" when the
 // run waits for the Pi: a run with the debugger, pi_paused (the
 // configuration's Pi pause setting) not 0, and a Pi SD card in the

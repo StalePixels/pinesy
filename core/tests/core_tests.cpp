@@ -745,6 +745,12 @@ void test_paths(pinesy_core *core)
 		auto driver = std::find(line.begin(), line.end(), "tbblue");
 		return driver == line.end() ? Strings{ "<no driver>" } : Strings(driver + 1, line.end());
 	};
+	Strings logged = strings(parse(pinesy_core_run_command_line(core, args_json({ "tbblue" }).c_str(), 0, 0, 0, 0)));
+	auto driver = std::find(logged.begin(), logged.end(), "tbblue");
+	check(driver != logged.begin() && driver != logged.end() && *(driver - 1) == "-oslog",
+			"a run gives MAME -oslog, before the configuration: " + show(logged));
+	check(take(pinesy_core_copy_command_line(core, "/opt/Pinesy", args_json({ "tbblue" }).c_str(), 0, 0, 0)).find("-oslog") == std::string::npos,
+			"the copied command line has no -oslog");
 	check(run_line(1, 1) == Strings{ "-mouse" }, "a run with the mouse setting on gives MAME -mouse: " + show(run_line(1, 1)));
 	check(run_line(1, 0) == Strings{ "-mouse_device", "none" },
 			"a run with the mouse setting off gives MAME -mouse_device none: " + show(run_line(1, 0)));

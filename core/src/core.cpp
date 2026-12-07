@@ -272,6 +272,9 @@ std::vector<std::string> Core::run_command_line(const std::vector<std::string> &
 		bool mouse, bool pi_paused) const
 {
 	std::vector<std::string> command = fixed_options();
+	// every logerror line goes to stderr, which the app keeps for its
+	// Error Viewer (pinesy_stderr_capture() in pinesy.h)
+	command.push_back("-oslog");
 	command.insert(command.end(), arguments.begin(), arguments.end());
 	auto pointer = mouse_arguments(takes_mouse, mouse);
 	command.insert(command.end(), pointer.begin(), pointer.end());
