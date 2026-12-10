@@ -33,6 +33,9 @@ public:
 	// Call before pinesy_run(): MAME takes the view's size from here.
 	void prepare();
 
+	// Call after pinesy_run() has returned: closes the window.
+	void closeAfterRun();
+
 Q_SIGNALS:
 	// MAME holds the pointer in the view (true), or lets it go.
 	void pointerHeldChanged(bool held);
@@ -60,6 +63,8 @@ private:
 	pinesy_host m_host = {};
 	QStringList m_errors;
 	bool m_sized = false;
+	// pinesy_run() has returned, so a close closes the window
+	bool m_exited = false;
 	// the last frame size MAME gave, to size the window again when it
 	// leaves full screen
 	QSize m_frame;

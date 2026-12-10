@@ -10,6 +10,8 @@ QtObject {
     property var settingsWindow: null
     // the recent configurations window, while it is open
     property var recentWindow: null
+    // true from Quit until the quit ends or a window cancels it
+    property bool quitting: false
 
     property Component documentWindow: Component {
         DocumentWindow {}
@@ -132,9 +134,13 @@ QtObject {
         const window = documentWindow.createObject(null, { app: app, fileToOpen: url ?? "" })
         windows = windows.concat([window])
         window.closing.connect(close => {
-            if (close.accepted)
-                windows = windows.filter(w => w !== window)
+            if (!close.accepted)
+                return
+            windows = windows.filter(w => w !== window)
+            if (quitting)
+                Qt.callLater(quit)
         })
+        window.closeCancelled.connect(() => quitting = false)
         window.show()
         return window
     }
@@ -147,13 +153,17 @@ QtObject {
         settingsWindow.requestActivate()
     }
 
-    // Quits once every window agrees to close. A running machine is
-    // stopped first; the app quits when MAME has exited.
+    // Quit switches the machine off first, then closes each window. A
+    // window with unsaved changes asks: Save or Discard goes on with the
+    // quit, Cancel ends it. The app quits when MAME has exited.
     function quit() {
+        quitting = true
+        MachineRunner.stop()
         for (const window of windows.slice()) {
             if (!window.close())
                 return
         }
+        quitting = false
         closeRecent()
         if (!MachineRunner.quitWhenStopped())
             Qt.quit()

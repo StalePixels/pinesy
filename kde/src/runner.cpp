@@ -54,7 +54,7 @@ void MachineRunner::run(const QStringList &arguments, bool debug, bool takesMous
 
 	const QString title = m_running;
 	const QString errors = m_window->errors().join(QString()).trimmed();
-	m_window->hide();
+	m_window->closeAfterRun();
 	m_window->deleteLater();
 	m_window = nullptr;
 	setPointerHeld(false);

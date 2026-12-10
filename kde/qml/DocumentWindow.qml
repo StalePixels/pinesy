@@ -15,6 +15,9 @@ Kirigami.ApplicationWindow {
     property url fileToOpen
     property bool closeConfirmed: false
 
+    // The question about unsaved changes closed and the window stays open.
+    signal closeCancelled()
+
     readonly property ConfigurationDocument document: ConfigurationDocument {
         onRunFailed: (title, message) => {
             runFailedDialog.title = i18nc("@title:dialog", "%1 stopped with an error", title)
@@ -336,6 +339,10 @@ Kirigami.ApplicationWindow {
         onDiscarded: {
             window.closeConfirmed = true
             window.close()
+        }
+        onClosed: {
+            if (!window.closeConfirmed)
+                window.closeCancelled()
         }
     }
 }

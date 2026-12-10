@@ -85,9 +85,20 @@ void RunWindow::prepare()
 	m_view->sendViewSize();
 }
 
+void RunWindow::closeAfterRun()
+{
+	m_exited = true;
+	close();
+}
+
+// While MAME runs, a close only asks MAME to exit. MAME draws in this
+// window, so the window stays open until MAME has exited.
 void RunWindow::closeEvent(QCloseEvent *event)
 {
-	// the window goes when MAME has exited
+	if (m_exited) {
+		event->accept();
+		return;
+	}
 	event->ignore();
 	pinesy_request_exit();
 }
