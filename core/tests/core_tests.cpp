@@ -39,6 +39,15 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <winioctl.h>
+#endif
+
 using namespace pinesy::core;
 using Strings = std::vector<std::string>;
 
@@ -59,6 +68,32 @@ std::string take(char *text)
 	std::string s = text ? text : "<NULL>";
 	pinesy_core_free(text);
 	return s;
+}
+
+// A file of the given size that takes no disk space.
+void make_sparse_file(const std::string &path, std::uint64_t size)
+{
+#ifdef _WIN32
+	// NTFS stores the whole length of a file that is not marked sparse,
+	// and resize_file() writes the zeros out
+	bool ok = false;
+	HANDLE file = CreateFileW(std::filesystem::path(path).c_str(), GENERIC_WRITE, 0, nullptr,
+			CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file != INVALID_HANDLE_VALUE)
+	{
+		DWORD returned = 0;
+		LARGE_INTEGER end;
+		end.QuadPart = LONGLONG(size);
+		ok = DeviceIoControl(file, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &returned, nullptr)
+				&& SetFilePointerEx(file, end, nullptr, FILE_BEGIN) && SetEndOfFile(file);
+		CloseHandle(file);
+	}
+	check(ok, "the test can make a sparse file: " + path);
+#else
+	std::FILE *f = std::fopen(path.c_str(), "wb");
+	if (f) std::fclose(f);
+	std::filesystem::resize_file(path, size);
+#endif
 }
 
 json::Value parse(char *text)
@@ -505,12 +540,8 @@ void test_checking(pinesy_core *core)
 		const std::string sdhc_max = std::string(PINESY_TEST_DATA) + "/sd-32g.img";
 		const std::string too_big = std::string(PINESY_TEST_DATA) + "/sd-32g-512k.img";
 		const std::uint64_t gib = std::uint64_t(1) << 30;
-		for (const auto &[path, size] : { std::pair{ sdhc_max, 32 * gib }, std::pair{ too_big, 32 * gib + 512 * 1024 } })
-		{
-			std::FILE *f = std::fopen(path.c_str(), "wb");
-			if (f) std::fclose(f);
-			fs::resize_file(path, size);
-		}
+		make_sparse_file(sdhc_max, 32 * gib);
+		make_sparse_file(too_big, 32 * gib + 512 * 1024);
 		auto problems = [&](const std::string &image) {
 			json::Value s = parse(pinesy_core_summary(core, args_json({ "specnext_ks3", "-hard1", image }).c_str(), nullptr));
 			const json::Value *p = member(s, "sdCardProblems");

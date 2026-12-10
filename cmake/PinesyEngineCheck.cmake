@@ -1,7 +1,12 @@
-# Checks, before the engine build starts, that this Linux system has what
+# Checks, before the engine build starts, that this system has what
 # build-mame.sh needs. Run as a script:
 #
 #   cmake -DFLAVOUR=<plain|gtk|qt> -P PinesyEngineCheck.cmake
+#   cmake -DFLAVOUR=windows [-DCROSS=<prefix>] -P PinesyEngineCheck.cmake
+#
+# The second is the Windows build: in an MSYS2 UCRT64 shell, or, with
+# CROSS (x86_64-w64-mingw32-), a cross-build from Linux. It names MSYS2's
+# packages in the first case and Fedora's in the second.
 #
 # It prints nothing when everything is there. Otherwise it prints what to
 # install, what is too old on this OS and what this OS does not have.
@@ -10,6 +15,12 @@
 # is not there.
 
 cmake_minimum_required(VERSION 3.20)
+
+if(FLAVOUR STREQUAL "windows")
+	include("${CMAKE_CURRENT_LIST_DIR}/PinesyWindowsCheck.cmake")
+	return()
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/PinesyPackages.cmake")
 
 set(_missing "")

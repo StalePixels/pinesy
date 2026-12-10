@@ -1,8 +1,8 @@
 # The engine
 
-The engine is MAME built as a library: `libmame_pinesy.dylib` on macOS, `libmame_pinesy.so` on Linux. It is MAME from `../mame` with the `pinesy` OSD from this folder. Its C interface is `include/pinesy.h`, which documents every call. The core (`../core`) and the front ends call it; it holds no rules of its own about machines or configurations.
+The engine is MAME built as a library: `libmame_pinesy.dylib` on macOS, `libmame_pinesy.so` on Linux, `libmame_pinesy.dll` on Windows. It is MAME from `../mame` with the `pinesy` OSD from this folder. Its C interface is `include/pinesy.h`, which documents every call. The core (`../core`) and the front ends call it; it holds no rules of its own about machines or configurations.
 
-To build it, see [docs/build-macos.md](../docs/build-macos.md) or [docs/build-linux.md](../docs/build-linux.md).
+To build it, see [docs/build-macos.md](../docs/build-macos.md), [docs/build-linux.md](../docs/build-linux.md) or [docs/build-windows.md](../docs/build-windows.md).
 
 ## Outside MAME's source tree
 
@@ -22,6 +22,12 @@ The Linux OSD does not use MAME's SDL OSD, because SDL owns its windows and cann
 - Keyboard: `pinesy_key()` takes the XKB keycode (the evdev code plus 8). GTK and Qt give this code on X11 and on Wayland, so one table in `osd/hostlinux.cpp` serves both front ends.
 - Sound: MAME's PortAudio module by default, which plays to ALSA's default device. Its PulseAudio module with `-sound pulse`, and its PipeWire module with `-sound pipewire`.
 - Joysticks: `osd/input_evdev.cpp` reads `/dev/input/event*` and needs no library. It is the default joystick provider (`-joystickprovider evdev`; `none` turns joysticks off). The user needs read access to the device nodes; udev gives it to the user at the active local session through the `uaccess` tag.
+
+## Windows
+
+The Windows engine uses the same OSD, with `osd/hostwindows.cpp` as the host layer: MAME renders in software and passes each frame to the host's `frame` callback, as on Linux. `pinesy_key()` takes the scan code, with 0x100 added for an extended key. Sound goes through MAME's PortAudio module. `osd/pinesy.def` lists the DLL's exports, so a new function in `include/pinesy.h` goes there too.
+
+It has no Pi (`pi/pi_none.cpp` answers the engine's calls), no stderr capture (`osd/windowsstderr.cpp`) and no joysticks (`osd/windowsmodules.cpp`).
 
 ## The Pi
 

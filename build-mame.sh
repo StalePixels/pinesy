@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# Build libmame_pinesy (.dylib on macOS, .so on Linux) with the machines
-# listed in build-mame.conf.
+# Build libmame_pinesy (.dylib on macOS, .so on Linux, .dll on Windows)
+# with the machines listed in build-mame.conf.
 #
-# Usage: build-mame.sh [--qt | --gtk] [NAME=value ...]
+# Usage: build-mame.sh [--qt | --gtk | --windows] [NAME=value ...]
 #
 # Each NAME=value goes to make (for example QT_HOME=/usr). Anything
 # else is refused.
@@ -23,6 +23,12 @@
 #
 # After the engine, it builds pinesy-pi, the program that runs the
 # nextpi card's Pi, into mame/build (engine/pi/build.sh).
+#
+# --windows builds libmame_pinesy.dll for Windows x86_64, and is the
+# default in an MSYS2 UCRT64 shell. Elsewhere it cross-builds with the
+# MinGW-w64 compiler x86_64-w64-mingw32-gcc. It builds QEMU first, then
+# the engine, both into mame/build-win. The DLL has no Pi: it does not
+# link QEMU, and there is no pinesy-pi.
 # bash 3.2 and BSD tools.
 
 set -e
@@ -33,14 +39,29 @@ conf=$here/build-mame.conf
 
 qt=0
 gtk=0
+windows=0
 if [ "$1" = "--qt" ]; then
 	qt=1
 	shift
 elif [ "$1" = "--gtk" ]; then
 	gtk=1
 	shift
+elif [ "$1" = "--windows" ]; then
+	windows=1
+	shift
 fi
 unset PINESY_DEBUG_GTK
+
+# the prefix of the cross compiler; empty for a native build
+cross=""
+case "$(uname -s)" in
+	MINGW*) windows=1 ;;
+	*) [ $windows = 0 ] || cross=x86_64-w64-mingw32- ;;
+esac
+if [ $windows = 1 ] && { [ $qt = 1 ] || [ $gtk = 1 ]; }; then
+	echo "build-mame: --qt and --gtk are for Linux only" >&2
+	exit 1
+fi
 
 # The rest goes to make, so only NAME=value is allowed: make would take
 # a mistyped option such as -qt as its own -q -t, which touches the
@@ -50,29 +71,34 @@ for arg in "$@"; do
 		[A-Za-z_]*=*) ;;
 		*)
 			echo "build-mame: unknown argument: $arg" >&2
-			echo "usage: build-mame.sh [--qt | --gtk] [NAME=value ...]" >&2
+			echo "usage: build-mame.sh [--qt | --gtk | --windows] [NAME=value ...]" >&2
 			exit 1
 			;;
 	esac
 done
 
-# On Linux, check what the build needs before it starts. A missing
-# compiler otherwise shows up deep in MAME's build, as an error about the
-# GCC version. The check names the package of this OS for each missing
-# part (cmake/PinesyEngineCheck.cmake).
-if [ "$(uname -s)" != Darwin ]; then
+# On Linux and for Windows, check what the build needs before it starts.
+# A missing compiler otherwise shows up deep in MAME's build, as an error
+# about the GCC version. The check names the package of this OS for each
+# missing part (cmake/PinesyEngineCheck.cmake).
+if [ "$(uname -s)" != Darwin ] || [ $windows = 1 ]; then
 	if ! command -v cmake >/dev/null 2>&1; then
-		echo "build-mame: cmake is not installed. Install the cmake package of your distribution." >&2
+		if [ $windows = 1 ] && [ -z "$cross" ]; then
+			echo "build-mame: cmake is not installed. Install it with: pacman -S mingw-w64-ucrt-x86_64-cmake" >&2
+		else
+			echo "build-mame: cmake is not installed. Install the cmake package of your distribution." >&2
+		fi
 		exit 1
 	fi
 	flavour=plain
 	[ $qt = 1 ] && flavour=qt
 	[ $gtk = 1 ] && flavour=gtk
+	[ $windows = 1 ] && flavour=windows
 	qt_home=""
 	for arg in "$@"; do
 		case "$arg" in QT_HOME=*) qt_home=${arg#QT_HOME=} ;; esac
 	done
-	report=$(cmake -DFLAVOUR=$flavour -DQT_HOME="$qt_home" -P "$here/cmake/PinesyEngineCheck.cmake" 2>&1)
+	report=$(cmake -DFLAVOUR=$flavour -DQT_HOME="$qt_home" -DCROSS="$cross" -P "$here/cmake/PinesyEngineCheck.cmake" 2>&1)
 	if [ -n "$report" ]; then
 		printf '%s\n' "$report" >&2
 		exit 1
@@ -98,6 +124,22 @@ if [ -z "$SOURCES" ]; then
 	exit 1
 fi
 sources=$SOURCES
+
+if [ $windows = 1 ]; then
+	QEMU_CROSS_PREFIX=$cross bash "$mame/scripts/build-qemu.sh"
+	if [ -n "$cross" ]; then
+		# MAME's makefile takes the target's processor from the build host
+		toolchain=(PLATFORM=x86 ARCHITECTURE=_x64 MINGW64=/usr TOOLCHAIN="$cross")
+	else
+		toolchain=("OVERRIDE_CC=ccache gcc" "OVERRIDE_CXX=ccache g++")
+	fi
+	echo "build-mame: SOURCES=$sources"
+	cd "$mame"
+	make REGENIE=1 PRECOMPILE=0 -j"$(nproc)" PYTHON_EXECUTABLE=python3 TOOLS=0 OSD=pinesy \
+		TARGETOS=windows PTR64=1 BUILDDIR=build-win "${toolchain[@]}" \
+		SOURCES="$sources" "$@"
+	exit 0
+fi
 
 # every object goes into a shared library, so on Linux all code is PIC
 extra=()

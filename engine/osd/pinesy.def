@@ -1,0 +1,25 @@
+; license:BSD-3-Clause
+; copyright-holders:D. Rimron-Soutter
+;
+; The exports of libmame_pinesy.dll: the C interface in include/pinesy.h.
+EXPORTS
+	pinesy_run
+	pinesy_request_exit
+	pinesy_reset
+	pinesy_toggle_pointer
+	pinesy_set_start_paused
+	pinesy_continue
+	pinesy_key
+	pinesy_char
+	pinesy_mouse_inside
+	pinesy_mouse_move
+	pinesy_mouse_button
+	pinesy_mouse_wheel
+	pinesy_view_size
+	pinesy_frame_rect
+	pinesy_focus
+	pinesy_stderr_capture
+	pinesy_stderr_text
+	pinesy_stderr_listen
+	pinesy_list_machines
+	pinesy_describe

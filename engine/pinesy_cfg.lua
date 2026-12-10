@@ -4,7 +4,8 @@
 -- pinesy builds the Cocoa OSD's code, so it takes the Cocoa OSD's defines.
 -- On Linux it takes OSD_MAC only, for the Cocoa OSD's portable parts, and
 -- SDLMAME_LINUX for osdsync.cpp; SDLMAME_UNIX would build the SDL font
--- module.
+-- module. On Windows it takes OSD_MAC and the Windows OSD's defines for the
+-- Windows API; OSD_WINDOWS would build MAME's own window and input modules.
 if _OPTIONS["targetos"]=="macosx" then
 	dofile(MAME_DIR .. "scripts/src/osd/mac_cfg.lua")
 else
@@ -28,6 +29,19 @@ else
 
 	defines {
 		"OSD_MAC",
-		"SDLMAME_LINUX",
 	}
+	if _OPTIONS["targetos"]=="windows" then
+		defines {
+			"UNICODE",
+			"_UNICODE",
+			"WIN32_LEAN_AND_MEAN",
+			"NOMINMAX",
+			"WINVER=0x0A00",
+			"_WIN32_WINNT=0x0A00",
+		}
+	else
+		defines {
+			"SDLMAME_LINUX",
+		}
+	end
 end

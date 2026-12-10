@@ -150,7 +150,9 @@ int pinesy_continue(void);
 // on macOS a virtual key code (NSEvent keyCode, kVK_* in Carbon), on
 // Linux an XKB keycode, the evdev code plus 8 (GTK
 // gdk_key_event_get_keycode, Qt QKeyEvent::nativeScanCode, on X11 and
-// on Wayland). Modifier keys are sent as key events too.
+// on Wayland), on Windows the scan code with 0x100 added for an
+// extended key (HIWORD(lParam) & 0x1ff of WM_KEYDOWN). Modifier keys
+// are sent as key events too.
 void pinesy_key(int keycode, int down);
 
 // Typed characters, for text entry in MAME's own menus.
@@ -180,8 +182,8 @@ void pinesy_mouse_button(int button, int down);
 // parts of a notch.
 void pinesy_mouse_wheel(double notches);
 
-// Linux: the size of the host's view of the first screen, in
-// logical units and in pixels. Call it before pinesy_run() and
+// Linux and Windows: the size of the host's view of the first screen,
+// in logical units and in pixels. Call it before pinesy_run() and
 // whenever the view changes size. macOS takes the size from the
 // NSView and has no such function.
 void pinesy_view_size(int width, int height, int pixel_width, int pixel_height);
@@ -198,11 +200,11 @@ void pinesy_view_size(int width, int height, int pixel_width, int pixel_height);
 int pinesy_frame_rect(int frame_width, int frame_height, int view_width, int view_height,
 		int *x, int *y, int *width, int *height);
 
-// Linux: whether the host's window has the keyboard focus (1) or not
-// (0). Without -background_input MAME ignores input while it has not.
-// When the window loses the focus, MAME takes every key as released.
-// Each run starts as focused. macOS asks NSApp and has no such
-// function.
+// Linux and Windows: whether the host's window has the keyboard focus
+// (1) or not (0). Without -background_input MAME ignores input while it
+// has not. When the window loses the focus, MAME takes every key as
+// released. Each run starts as focused. macOS asks NSApp and has no
+// such function.
 void pinesy_focus(int focused);
 
 // The process's stderr, for the front ends' Error Viewer. Everything

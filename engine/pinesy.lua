@@ -16,7 +16,9 @@
 --   view the host owns, and by osd/hostlinux.cpp on Linux, which
 --   hands each frame to a GTK or Qt host. The result is
 --   libmame_pinesy.dylib or libmame_pinesy.so, with the C interface
---   in include/pinesy.h. On Linux, USE_QTDEBUG=1 builds MAME's
+--   in include/pinesy.h. On Windows, osd/hostwindows.cpp hands each
+--   frame to the host and the result is libmame_pinesy.dll, without
+--   the nextpi card's Pi. On Linux, USE_QTDEBUG=1 builds MAME's
 --   Qt debugger in, and the library is libmame_pinesy_qt.so. With
 --   PINESY_DEBUG_GTK=1 in the environment, the GTK debugger in
 --   ../debuggers/gtk is built in instead, and the library is
@@ -31,10 +33,11 @@ dofile(MAME_DIR .. "scripts/src/osd/modules.lua")
 _OPTIONS["NO_OPENGL"] = "1"
 
 PINESY_MACOS = _OPTIONS["targetos"]=="macosx"
+PINESY_WINDOWS = _OPTIONS["targetos"]=="windows"
 
 -- the makefile passes no option of ours to GENie, so the GTK debugger
 -- build is chosen by an environment variable
-PINESY_DEBUG_GTK = not PINESY_MACOS and os.getenv("PINESY_DEBUG_GTK")=="1"
+PINESY_DEBUG_GTK = not PINESY_MACOS and not PINESY_WINDOWS and os.getenv("PINESY_DEBUG_GTK")=="1"
 
 
 function maintargetosdoptions(_target,_subtarget)
@@ -66,6 +69,26 @@ function maintargetosdoptions(_target,_subtarget)
 				"-Wl,-u,_pinesy_" .. fn,
 			}
 		end
+	elseif PINESY_WINDOWS then
+		targetextension ".dll"
+		targetprefix "lib"
+		table.insert(exports, "view_size")
+		table.insert(exports, "focus")
+		for _, fn in ipairs(exports) do
+			linkoptions {
+				"-Wl,-u,pinesy_" .. fn,
+			}
+		end
+		-- a DLL can export at most 65535 symbols, fewer than MAME has, so
+		-- the .def file makes the C interface the only exports
+		linkoptions {
+			MAME_DIR .. "../engine/osd/pinesy.def",
+		}
+		links {
+			"bcrypt",
+			"ole32",
+			"uuid",
+		}
 	else
 		targetextension ".so"
 		targetprefix "lib"
@@ -101,7 +124,7 @@ function maintargetosdoptions(_target,_subtarget)
 	configuration { }
 end
 
-BASE_TARGETOS       = "unix"
+BASE_TARGETOS       = PINESY_WINDOWS and "win32" or "unix"
 
 if PINESY_MACOS then
 	links {
@@ -210,30 +233,50 @@ project ("osd_" .. _OPTIONS["osd"])
 	files {
 		MAME_DIR .. "../engine/include/pinesy.h",
 		MAME_DIR .. "../engine/pi/pinesy_pi.h",
-		MAME_DIR .. "../engine/pi/pi_client.cpp",
-		MAME_DIR .. "../engine/pi/pi_link.h",
 		MAME_DIR .. "../engine/osd/pinesymain.cpp",
 		MAME_DIR .. "../engine/osd/pinesyinfo.cpp",
-		MAME_DIR .. "../engine/osd/pinesystderr.cpp",
 		MAME_DIR .. "../engine/osd/pinesyopts.h",
 		MAME_DIR .. "../engine/osd/hostmonitor.cpp",
 		MAME_DIR .. "../engine/osd/hostmonitor.h",
 	}
 
-	-- Raspberry Pi's dtoverlay library, for the nextpi card's config.txt
-	-- overlays and parameters; libfdt comes with QEMU
-	includedirs {
-		MAME_DIR .. "../qemu/subprojects/dtc/libfdt",
-	}
-	files {
-		MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.c",
-		MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.h",
-	}
-	-- MAME's warnings are errors; these two fire in dtoverlay.c and libfdt.h
-	buildoptions_c {
-		"-Wno-bad-function-cast",
-		"-Wno-pointer-arith",
-	}
+	if PINESY_WINDOWS then
+		-- the nextpi card is not built on Windows, and stderr is not kept
+		files {
+			MAME_DIR .. "../engine/pi/pi_none.cpp",
+			MAME_DIR .. "../engine/osd/windowsstderr.cpp",
+		}
+	else
+		files {
+			MAME_DIR .. "../engine/pi/pi_client.cpp",
+			MAME_DIR .. "../engine/pi/pi_link.h",
+			MAME_DIR .. "../engine/osd/pinesystderr.cpp",
+		}
+
+		-- Raspberry Pi's dtoverlay library, for the nextpi card's config.txt
+		-- overlays and parameters; libfdt comes with QEMU
+		includedirs {
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt",
+		}
+		files {
+			MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.c",
+			MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.h",
+		}
+		-- MAME's warnings are errors; these two fire in dtoverlay.c and libfdt.h
+		buildoptions_c {
+			"-Wno-bad-function-cast",
+			"-Wno-pointer-arith",
+		}
+	end
+
+	if PINESY_WINDOWS then
+		-- src/osd/mac/video.cpp clears an osd_window_config with memset,
+		-- which GCC, the Windows compiler, reports and clang does not. It
+		-- stays a warning rather than stopping the build.
+		buildoptions_cpp {
+			"-Wno-error=class-memaccess",
+		}
+	end
 
 	-- hostmonitor.cpp defines MONITOR_MAC
 	removefiles {
@@ -246,6 +289,13 @@ project ("osd_" .. _OPTIONS["osd"])
 			MAME_DIR .. "src/osd/modules/input/input_macgame.mm",
 			MAME_DIR .. "src/osd/modules/input/input_macjoy.cpp",
 			MAME_DIR .. "../engine/osd/hostview.mm",
+		}
+	elseif PINESY_WINDOWS then
+		-- linuxmain.cpp is plain C++ and serves Windows too
+		files {
+			MAME_DIR .. "../engine/osd/hostwindows.cpp",
+			MAME_DIR .. "../engine/osd/linuxmain.cpp",
+			MAME_DIR .. "../engine/osd/windowsmodules.cpp",
 		}
 	else
 		-- Linux leaves for the Cocoa OSD's platform calls and modules
@@ -327,16 +377,45 @@ project ("ocore_" .. _OPTIONS["osd"])
 		MAME_DIR .. "src/osd/modules/osdmodule.cpp",
 		MAME_DIR .. "src/osd/modules/osdmodule.h",
 		MAME_DIR .. "src/osd/modules/lib/osdlib.h",
-		MAME_DIR .. "src/osd/modules/file/posixdir.cpp",
-		MAME_DIR .. "src/osd/modules/file/posixfile.cpp",
-		MAME_DIR .. "src/osd/modules/file/posixfile.h",
-		MAME_DIR .. "src/osd/modules/file/posixptty.cpp",
-		MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
 	}
+
+	if not PINESY_WINDOWS then
+		files {
+			MAME_DIR .. "src/osd/modules/file/posixdir.cpp",
+			MAME_DIR .. "src/osd/modules/file/posixfile.cpp",
+			MAME_DIR .. "src/osd/modules/file/posixfile.h",
+			MAME_DIR .. "src/osd/modules/file/posixptty.cpp",
+			MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
+		}
+	end
 
 	if PINESY_MACOS then
 		files {
 			MAME_DIR .. "src/osd/modules/lib/osdlib_macosx.cpp",
+		}
+	elseif PINESY_WINDOWS then
+		-- MAME's Windows file and library modules, as its SDL OSD builds
+		-- them on Windows. SDLMAME_WIN32 gives osdsync.cpp its Windows
+		-- thread calls; no other file here reads it.
+		defines {
+			"SDLMAME_WIN32",
+		}
+		includedirs {
+			MAME_DIR .. "3rdparty",
+			MAME_DIR .. "src/osd/windows",
+			MAME_DIR .. "src/osd/modules/file",
+		}
+		files {
+			MAME_DIR .. "src/osd/modules/file/windir.cpp",
+			MAME_DIR .. "src/osd/modules/file/winfile.cpp",
+			MAME_DIR .. "src/osd/modules/file/winfile.h",
+			MAME_DIR .. "src/osd/modules/file/winptty.cpp",
+			MAME_DIR .. "src/osd/modules/file/winsocket.cpp",
+			MAME_DIR .. "src/osd/modules/lib/osdlib_win32.cpp",
+			MAME_DIR .. "src/osd/windows/winutf8.cpp",
+			MAME_DIR .. "src/osd/windows/winutf8.h",
+			MAME_DIR .. "src/osd/windows/winutil.cpp",
+			MAME_DIR .. "src/osd/windows/winutil.h",
 		}
 	else
 		-- osdlib_unix.cpp takes SDL's clipboard calls from a stand-in

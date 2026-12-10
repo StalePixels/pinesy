@@ -22,7 +22,7 @@ Every front end uses the core:
 - The macOS app (`../app`) imports `pinesy_core.h` into Swift. `../app/build.sh` compiles the core's sources with `clang++` into `libpinesy.dylib` and bundles it in `Contents/Frameworks`, next to the engine.
 - The GNOME app (`../gtk`) uses the C++ interface, and the KDE app (`../kde`) the C interface. Their CMake builds build the core from `CMakeLists.txt`.
 
-To build it and run its tests, see [docs/build-macos.md](../docs/build-macos.md) or [docs/build-linux.md](../docs/build-linux.md).
+To build it and run its tests, see [docs/build-macos.md](../docs/build-macos.md), [docs/build-linux.md](../docs/build-linux.md) or [docs/build-windows.md](../docs/build-windows.md).
 
 ## The interface
 

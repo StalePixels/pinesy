@@ -10,6 +10,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # The engine: libmame_pinesy, built from ../mame with the pinesy OSD in ../engine.
 if(APPLE)
 	set(_pinesy_engine_default "${CMAKE_CURRENT_SOURCE_DIR}/../mame/libmame_pinesy.dylib")
+elseif(WIN32)
+	set(_pinesy_engine_default "${CMAKE_CURRENT_SOURCE_DIR}/../mame/libmame_pinesy.dll")
 else()
 	set(_pinesy_engine_default "${CMAKE_CURRENT_SOURCE_DIR}/../mame/libmame_pinesy.so")
 endif()
@@ -24,6 +26,10 @@ add_library(mame_pinesy SHARED IMPORTED)
 set_target_properties(mame_pinesy PROPERTIES
 	IMPORTED_LOCATION "${PINESY_ENGINE_LIBRARY}"
 	INTERFACE_INCLUDE_DIRECTORIES "${PINESY_ENGINE_INCLUDE_DIR}")
+if(WIN32)
+	# MinGW's linker takes the DLL itself in place of an import library
+	set_target_properties(mame_pinesy PROPERTIES IMPORTED_IMPLIB "${PINESY_ENGINE_LIBRARY}")
+endif()
 
 add_library(pinesy SHARED
 	src/c_api.cpp
@@ -70,4 +76,10 @@ if(PINESY_CORE_TESTS)
 	add_test(NAME headless COMMAND ${_pinesy_limit} $<TARGET_FILE:core_tests> headless)
 	add_test(NAME stderr COMMAND ${_pinesy_limit} $<TARGET_FILE:core_tests> stderr)
 	set_tests_properties(rules headless stderr PROPERTIES TIMEOUT 320)
+	if(WIN32)
+		# Windows looks for a DLL beside the program and on PATH
+		get_filename_component(_pinesy_engine_folder "${PINESY_ENGINE_LIBRARY}" DIRECTORY)
+		set_tests_properties(rules headless stderr PROPERTIES
+			ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_pinesy_engine_folder}")
+	endif()
 endif()
