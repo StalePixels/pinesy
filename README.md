@@ -4,6 +4,10 @@ Pi/Ne-Sy: a Pi/Next-System emulator, built on MAME and QEMU
 
 Pinesy is one desktop app for running, testing and debugging ZX software. Each app holds MAME, QEMU for the Next's Raspberry Pi, its user interface, and `gdb-pinesy` and `objcopy-pinesy` for the GDB stubs. It has no assembler: bring your own.
 
+Pinesy is built for three users: people at the desktop, people at the command line, and agents. The desktop user gets an app that is native to their desktop. The command line user gets headless mode: `Pinesy -- <MAME options>` runs MAME with no windows and gives MAME's exit code. Agents get the same headless runs, and read and drive the machine through MAME's Lua and the GDB stubs.
+
+Every app is a native shell on one common core. The core holds every rule the apps share; each app holds only its user interface.
+
 ## The parts
 
 - `engine`: MAME as a library, with the `pinesy` OSD. See [engine/README.md](engine/README.md).
