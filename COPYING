@@ -1,0 +1,22 @@
+Pinesy as a whole is made available under the terms of the GNU General
+Public License. Individual source files may be made available under
+less restrictive licenses, as noted in their respective header
+comments.
+
+MAME (mame/), QEMU (qemu/) and the projects in vendor/ keep their own
+copyright and license notices.
+
+Full license texts are in docs/legal.
+
+
+Pinesy
+Copyright (c) 2026 D. Rimron-Soutter and contributors
+
+This program is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2, as provided
+in docs/legal/GPL-2.0.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+General Public License for more details.
