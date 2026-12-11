@@ -13,8 +13,8 @@
 //  MAME's own Win32 debugger needs the Windows OSD's build, so
 //  the engine leaves out src/osd/modules/debugger/debugwin.cpp
 //  and this module stands in its place, under its module name
-//  DEBUG_WINDOWS. Without a debugger host it is not supported,
-//  and MAME picks another debugger.
+//  DEBUG_WINDOWS. In a run with -debug and no debugger host it
+//  is not supported, and MAME picks another debugger.
 //
 //  While a CPU is stopped, MAME calls wait_for_debugger again
 //  and again. The first call of a stop tells the host; each call
@@ -35,6 +35,7 @@
 
 #include "modules/osdmodule.h"
 #include "modules/debugger/debug_module.h"
+#include "modules/lib/osdobj_common.h"
 
 #include <cstring>
 #include <memory>
@@ -73,8 +74,9 @@ public:
 
 	virtual int init(osd_interface &osd, osd_options const &options) override
 	{
-		// the host must draw the windows
-		return (s_host.stop != nullptr) ? 0 : -1;
+		// the host must draw the windows; a run without the debugger
+		// needs none, and gets no message about it
+		return ((s_host.stop != nullptr) || !options.debug()) ? 0 : -1;
 	}
 
 	virtual void exit() override
