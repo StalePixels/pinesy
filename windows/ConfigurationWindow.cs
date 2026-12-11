@@ -771,6 +771,8 @@ internal sealed class ConfigurationWindow
 			{
 				var eject = new Button { Content = new FontIcon { Glyph = "\uF847", FontSize = 14 } };
 				ToolTipService.SetToolTip(eject, "Remove the file");
+				// an icon has no name of its own for UI Automation
+				Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(eject, "Remove the file");
 				eject.Click += (_, _) => Edit(() => Core.SetMedia(m_arguments, name, null));
 				controls.Children.Add(eject);
 			}
@@ -797,6 +799,7 @@ internal sealed class ConfigurationWindow
 	{
 		var copy = new Button { Content = new FontIcon { Glyph = "\uE8C8", FontSize = 14 } };
 		ToolTipService.SetToolTip(copy, "Copy Command Line");
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, "Copy Command Line");
 		copy.Click += (_, _) => CopyCommandLine();
 		Heading("Command line", null, copy);
 		m_commandLine = new TextBlock
