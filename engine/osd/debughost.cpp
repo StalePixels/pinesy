@@ -4,17 +4,20 @@
 //
 //  debughost.cpp - MAME's debugger, with windows the host draws
 //
-//  The debugger module "windows" on Windows: the host app makes
-//  the debugger's windows, and draws MAME's debug views in them
-//  through the C interface in pinesy.h (pinesy_debug_*). A view
-//  is MAME's own debug_view: a grid of characters with
+//  The debugger module "windows" on Windows and macOS: the host
+//  app makes the debugger's windows, and draws MAME's debug views
+//  in them through the C interface in pinesy.h (pinesy_debug_*).
+//  A view is MAME's own debug_view: a grid of characters with
 //  attributes, which every MAME debugger draws.
 //
 //  MAME's own Win32 debugger needs the Windows OSD's build, so
 //  the engine leaves out src/osd/modules/debugger/debugwin.cpp
 //  and this module stands in its place, under its module name
-//  DEBUG_WINDOWS. In a run with -debug and no debugger host it
-//  is not supported, and MAME picks another debugger.
+//  DEBUG_WINDOWS. On macOS the engine leaves out MAME's Cocoa
+//  debugger too, and this file gives its DEBUG_OSX a module that
+//  is never supported, so "-debugger osx" picks another. In a run
+//  with -debug and no debugger host this module is not supported
+//  either, and MAME picks another debugger.
 //
 //  The host's window layout goes in MAME's debugger
 //  configuration, as XML text both ways: MAME loads the
@@ -25,7 +28,8 @@
 //  While a CPU is stopped, MAME calls wait_for_debugger again
 //  and again. The first call of a stop tells the host; each call
 //  runs the host's events, then waits for more for up to 10 ms,
-//  so a stopped machine takes no CPU time.
+//  so a stopped machine takes no CPU time: on Windows for a
+//  message, on macOS for the main run loop's next source.
 //
 //============================================================
 
@@ -54,7 +58,11 @@
 #include <string_view>
 #include <vector>
 
+#if defined(_WIN32)
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 
 namespace {
@@ -126,7 +134,13 @@ public:
 		if (s_host.pump)
 			s_host.pump(s_host.context);
 		if (s_machine->debugger().cpu().is_stopped())
+		{
+#if defined(_WIN32)
 			MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+#elif defined(__APPLE__)
+			CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.010, true);
+#endif
+		}
 	}
 
 	virtual void debugger_update() override
@@ -180,6 +194,11 @@ private:
 } // namespace osd
 
 MODULE_DEFINITION(DEBUG_WINDOWS, osd::debug_host)
+
+#if defined(__APPLE__)
+namespace osd { namespace { MODULE_NOT_SUPPORTED(debugger_osx, OSD_DEBUG_PROVIDER, "osx") } }
+MODULE_DEFINITION(DEBUG_OSX, osd::debugger_osx)
+#endif
 
 
 //============================================================

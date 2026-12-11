@@ -273,7 +273,7 @@ int pinesy_list_machines(pinesy_text_fn fn, void *context);
 int pinesy_describe(int argc, const char *const argv[], pinesy_text_fn fn, void *context);
 
 //------------------------------------------------------------
-//  The debugger, with windows the host draws (Windows)
+//  The debugger, with windows the host draws (Windows and macOS)
 //
 //  With -debug and the debugger "windows", the engine's debugger
 //  module hands its stops to the host, and the host draws MAME's

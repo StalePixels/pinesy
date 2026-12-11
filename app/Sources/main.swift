@@ -8,6 +8,9 @@ import AppKit
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
+// MAME's debugger windows, for every run that asks for them
+Debugger.install()
+
 if arguments.isEmpty {
     ErrorViewer.start()
     RecentConfigurations.takeLaunchEvents()

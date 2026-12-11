@@ -177,50 +177,6 @@ project ("osd_" .. _OPTIONS["osd"])
 		MAME_DIR .. "../engine/include",
 	}
 
-	if PINESY_MACOS then
-	files {
-		MAME_DIR .. "src/osd/modules/debugger/debugosx.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/breakpointsview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/breakpointsview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/consoleview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/consoleview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugcommandhistory.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugcommandhistory.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugconsole.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugconsole.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugwindowhandler.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugwindowhandler.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/deviceinfoviewer.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/deviceinfoviewer.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/devicesviewer.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/devicesviewer.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/disassemblyview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/disassemblyviewer.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/disassemblyviewer.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/errorlogview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/errorlogview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/disassemblyview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/errorlogviewer.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/errorlogviewer.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/exceptionpointsview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/exceptionpointsview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/memoryview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/memoryview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/memoryviewer.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/memoryviewer.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/pointsviewer.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/pointsviewer.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/registerpointsview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/registerpointsview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/registersview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/registersview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/watchpointsview.mm",
-		MAME_DIR .. "src/osd/modules/debugger/osx/watchpointsview.h",
-		MAME_DIR .. "src/osd/modules/debugger/osx/debugosx.h",
-	}
-	end
 
 	-- the Cocoa OSD, without its own windows and application shell
 	files {
@@ -305,9 +261,10 @@ project ("osd_" .. _OPTIONS["osd"])
 	removefiles {
 		MAME_DIR .. "src/osd/modules/monitor/monitor_mac.cpp",
 	}
-	if PINESY_WINDOWS then
+	if PINESY_WINDOWS or PINESY_MACOS then
 		-- debughost.cpp defines DEBUG_WINDOWS: the debugger whose windows
-		-- the host draws
+		-- the host draws; on macOS it also defines DEBUG_OSX, MAME's Cocoa
+		-- debugger, which the engine does not build
 		removefiles {
 			MAME_DIR .. "src/osd/modules/debugger/debugwin.cpp",
 		}
@@ -319,6 +276,7 @@ project ("osd_" .. _OPTIONS["osd"])
 			MAME_DIR .. "src/osd/modules/input/input_macgame.mm",
 			MAME_DIR .. "src/osd/modules/input/input_macjoy.cpp",
 			MAME_DIR .. "../engine/osd/hostview.mm",
+			MAME_DIR .. "../engine/osd/debughost.cpp",
 		}
 	elseif PINESY_WINDOWS then
 		-- linuxmain.cpp is plain C++ and serves Windows too
