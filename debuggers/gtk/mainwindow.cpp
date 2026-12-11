@@ -16,10 +16,15 @@ namespace osd::debugger::gtk {
 
 namespace {
 
-// The docks shown go in attributes of Pinesy's own, which the Windows app
-// also uses, as the Qt debugger keeps its docks in "qtwindowstate".
+// The docks shown, and their sizes, go in attributes of Pinesy's own,
+// which the Windows app also uses, as the Qt debugger keeps its docks in
+// "qtwindowstate". A size is the processor dock's width or the dasm
+// dock's height, in logical pixels: the Windows app's effective pixels,
+// the same at every display scale.
 char const ATTR_PROCESSOR_DOCK[] = "pinesyprocessordock";
 char const ATTR_DASM_DOCK[] = "pinesydasmdock";
+char const ATTR_PROCESSOR_DOCK_SIZE[] = "pinesyprocessordocksize";
+char const ATTR_DASM_DOCK_SIZE[] = "pinesydasmdocksize";
 
 struct mount_request
 {
@@ -196,6 +201,13 @@ void main_window::restore_configuration(util::xml::data_node const &node)
 	set_toggle_checked(m_processor_dock_act, node.get_attribute_int(ATTR_PROCESSOR_DOCK, toggle_state(m_processor_dock_act) ? 1 : 0) != 0);
 	set_toggle_checked(m_dasm_dock_act, node.get_attribute_int(ATTR_DASM_DOCK, toggle_state(m_dasm_dock_act) ? 1 : 0) != 0);
 
+	auto const processor_size = node.get_attribute_int(ATTR_PROCESSOR_DOCK_SIZE, 0);
+	if (processor_size > 0)
+		gtk_paned_set_position(GTK_PANED(m_state_split), processor_size);
+	auto const dasm_size = node.get_attribute_int(ATTR_DASM_DOCK_SIZE, 0);
+	if (dasm_size > 0)
+		gtk_paned_set_position(GTK_PANED(m_dasm_split), dasm_size);
+
 	m_dasm_view->restore_configuration_from_node(node);
 	m_input_history.restore_configuration_from_node(node);
 }
@@ -211,6 +223,8 @@ void main_window::save_configuration_to_node(util::xml::data_node &node)
 	node.set_attribute_int(ATTR_WINDOW_DISASSEMBLY_RIGHT_COLUMN, dasmview.right_column());
 	node.set_attribute_int(ATTR_PROCESSOR_DOCK, toggle_state(m_processor_dock_act) ? 1 : 0);
 	node.set_attribute_int(ATTR_DASM_DOCK, toggle_state(m_dasm_dock_act) ? 1 : 0);
+	node.set_attribute_int(ATTR_PROCESSOR_DOCK_SIZE, gtk_paned_get_position(GTK_PANED(m_state_split)));
+	node.set_attribute_int(ATTR_DASM_DOCK_SIZE, gtk_paned_get_position(GTK_PANED(m_dasm_split)));
 
 	m_dasm_view->save_configuration_to_node(node);
 	m_input_history.save_configuration_to_node(node);

@@ -24,6 +24,7 @@ using System.Xml.Linq;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -872,6 +873,16 @@ internal sealed class ConsoleWindow : DebuggerWindow
 	private readonly ToggleMenuFlyoutItem m_dasmDock;
 	private readonly Action<bool> m_showProcessor;
 	private readonly Action<bool> m_showDasm;
+
+	// The docks' sizes, in effective pixels: the processor dock's width
+	// and the dasm dock's height, kept while a dock is hidden. The dasm
+	// dock takes three fifths of the height until the first layout fixes
+	// it; from then on the console takes any change in the window's size,
+	// as in the Qt debugger.
+	private double m_processorSize = 240;
+	private double m_dasmSize = double.NaN;
+	private const double GripSize = 4;
+	private const double MinimumSize = 50;
 	private readonly List<MenuFlyoutSubItem> m_images = [];
 	private readonly List<MenuFlyoutItem> m_unmount = [];
 
@@ -908,37 +919,80 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		m_command.Entered = Execute;
 		m_command.Escaped = () => m_command.Text = "";
 
+		// the processor dock at the left, at full height, the dasm dock above
+		// the console, each with a grip at its edge that resizes it
 		var grid = new Grid();
-		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(m_processorSize) });
+		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GripSize) });
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
+		grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(GripSize) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 		var state = Framed(m_state);
-		Grid.SetRowSpan(state, 2);
+		Grid.SetRowSpan(state, 3);
 		grid.Children.Add(state);
+		var processorGrip = new ResizeGrip(vertical: false);
+		AutomationProperties.SetName(processorGrip, "processor size");
+		Grid.SetColumn(processorGrip, 1);
+		Grid.SetRowSpan(processorGrip, 3);
+		grid.Children.Add(processorGrip);
 		var disassembly = Framed(m_disassembly);
-		Grid.SetColumn(disassembly, 1);
+		Grid.SetColumn(disassembly, 2);
 		grid.Children.Add(disassembly);
+		var dasmGrip = new ResizeGrip(vertical: true);
+		AutomationProperties.SetName(dasmGrip, "dasm size");
+		Grid.SetColumn(dasmGrip, 2);
+		Grid.SetRow(dasmGrip, 1);
+		grid.Children.Add(dasmGrip);
 		var console = Framed(m_console);
-		Grid.SetColumn(console, 1);
-		Grid.SetRow(console, 1);
+		Grid.SetColumn(console, 2);
+		Grid.SetRow(console, 2);
 		grid.Children.Add(console);
-		Grid.SetRow(m_command.Box, 2);
-		Grid.SetColumnSpan(m_command.Box, 2);
+		Grid.SetRow(m_command.Box, 3);
+		Grid.SetColumnSpan(m_command.Box, 3);
 		grid.Children.Add(m_command.Box);
 
-		// the panes: the processor at the left, the disassembly above the console
 		var docks = new MenuBarItem { Title = "Docks", AccessKey = "K" };
 		m_showProcessor = shown =>
 		{
-			state.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-			grid.ColumnDefinitions[0].Width = shown ? new GridLength(240) : new GridLength(0);
+			state.Visibility = processorGrip.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+			grid.ColumnDefinitions[0].Width = new GridLength(shown ? m_processorSize : 0);
+			grid.ColumnDefinitions[1].Width = new GridLength(shown ? GripSize : 0);
 		};
 		m_showDasm = shown =>
 		{
-			disassembly.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-			grid.RowDefinitions[0].Height = shown ? new GridLength(3, GridUnitType.Star) : new GridLength(0);
+			disassembly.Visibility = dasmGrip.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+			grid.RowDefinitions[0].Height = !shown ? new GridLength(0)
+				: double.IsNaN(m_dasmSize) ? new GridLength(3, GridUnitType.Star) : new GridLength(m_dasmSize);
+			grid.RowDefinitions[1].Height = new GridLength(shown ? GripSize : 0);
+		};
+		// A dock's size leaves the console at least MinimumSize, in a drag
+		// and when the window gets smaller, as GTK's panes do.
+		double MaxProcessor() => Math.Max(MinimumSize, grid.ActualWidth - GripSize - MinimumSize);
+		double MaxDasm() => Math.Max(MinimumSize, grid.ActualHeight - grid.RowDefinitions[3].ActualHeight - GripSize - MinimumSize);
+		processorGrip.Size0 = () => m_processorSize;
+		processorGrip.Moved = size =>
+		{
+			m_processorSize = Math.Clamp(size, MinimumSize, MaxProcessor());
+			m_showProcessor(true);
+		};
+		dasmGrip.Size0 = () => double.IsNaN(m_dasmSize) ? grid.RowDefinitions[0].ActualHeight : m_dasmSize;
+		dasmGrip.Moved = size =>
+		{
+			m_dasmSize = Math.Clamp(size, MinimumSize, MaxDasm());
+			m_showDasm(true);
+		};
+		grid.SizeChanged += (_, _) =>
+		{
+			if (double.IsNaN(m_dasmSize) && disassembly.Visibility == Visibility.Visible && grid.RowDefinitions[0].ActualHeight > 0)
+				m_dasmSize = grid.RowDefinitions[0].ActualHeight;
+			if (m_processorSize > MaxProcessor())
+				m_processorSize = MaxProcessor();
+			if (m_dasmSize > MaxDasm())
+				m_dasmSize = MaxDasm();
+			m_showProcessor(state.Visibility == Visibility.Visible);
+			m_showDasm(disassembly.Visibility == Visibility.Visible);
 		};
 		docks.Items.Add(m_processorDock = Toggle("processor", true, m_showProcessor));
 		docks.Items.Add(m_dasmDock = Toggle("dasm", true, m_showDasm));
@@ -961,13 +1015,17 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 	protected override void CloseWindow() => Engine.RequestExit();
 
-	// The docks shown go in attributes of Pinesy's own, as the Qt
-	// debugger keeps its docks in its own "qtwindowstate".
+	// The docks shown, and their sizes in effective pixels, go in
+	// attributes of Pinesy's own, which the GTK debugger also uses, as the
+	// Qt debugger keeps its docks in its own "qtwindowstate".
 	protected override void SaveDetails(XElement element)
 	{
 		element.Add(new XAttribute("rightbar", m_rightColumn.Value));
 		element.Add(new XAttribute("pinesyprocessordock", (bool)m_processorDock.Tag ? 1 : 0));
 		element.Add(new XAttribute("pinesydasmdock", (bool)m_dasmDock.Tag ? 1 : 0));
+		element.Add(new XAttribute("pinesyprocessordocksize", (int)Math.Round(m_processorSize)));
+		if (!double.IsNaN(m_dasmSize))
+			element.Add(new XAttribute("pinesydasmdocksize", (int)Math.Round(m_dasmSize)));
 	}
 
 	protected override void SaveHistory(XElement element) => m_command.History.Save(element);
@@ -977,6 +1035,12 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		int? column = Number(element, "rightbar");
 		if (BreakpointItems.IsRightColumn(column))
 			m_rightColumn.Choose(column!.Value);
+		if (Number(element, "pinesyprocessordocksize") is int processorSize && processorSize > 0)
+			m_processorSize = processorSize;
+		if (Number(element, "pinesydasmdocksize") is int dasmSize && dasmSize > 0)
+			m_dasmSize = dasmSize;
+		m_showProcessor((bool)m_processorDock.Tag);
+		m_showDasm((bool)m_dasmDock.Tag);
 		RestoreDock(element, "pinesyprocessordock", m_processorDock, m_showProcessor);
 		RestoreDock(element, "pinesydasmdock", m_dasmDock, m_showDasm);
 		m_command.History.Restore(element);
@@ -1472,7 +1536,7 @@ internal sealed unsafe class DevicesWindow : DebuggerWindow
 		Grid.SetColumn(grip, 1);
 		m_header.Children.Add(grip);
 		grip.Moved = width => SetTagWidth(width);
-		grip.Width0 = () => m_tagWidth;
+		grip.Size0 = () => m_tagWidth;
 		var content = new Grid();
 		content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 		content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -1587,32 +1651,51 @@ internal sealed unsafe class DevicesWindow : DebuggerWindow
 	}
 }
 
-// A grip that resizes a column by a drag, with the system's resize
-// pointer over it.
+// A grip that resizes a column, or a row when vertical, by a drag, with
+// the system's resize pointer over it. UI Automation sees it as a thumb.
 internal sealed class ResizeGrip : Grid
 {
 	public Action<double>? Moved;
-	public Func<double>? Width0;
-	private double m_startX;
-	private double m_startWidth;
+	public Func<double>? Size0;
+	private readonly bool m_vertical;
+	private double m_start;
+	private double m_startSize;
 
-	public ResizeGrip()
+	public ResizeGrip(bool vertical = false)
 	{
+		m_vertical = vertical;
 		Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-		ProtectedCursor = Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.SizeWestEast);
+		ProtectedCursor = Microsoft.UI.Input.InputSystemCursor.Create(vertical
+			? Microsoft.UI.Input.InputSystemCursorShape.SizeNorthSouth
+			: Microsoft.UI.Input.InputSystemCursorShape.SizeWestEast);
 		PointerPressed += (_, e) =>
 		{
-			m_startX = e.GetCurrentPoint(null).Position.X;
-			m_startWidth = Width0?.Invoke() ?? 0;
+			m_start = Along(e);
+			m_startSize = Size0?.Invoke() ?? 0;
 			CapturePointer(e.Pointer);
 			e.Handled = true;
 		};
 		PointerMoved += (_, e) =>
 		{
 			if (PointerCaptures?.Count > 0)
-				Moved?.Invoke(m_startWidth + e.GetCurrentPoint(null).Position.X - m_startX);
+				Moved?.Invoke(m_startSize + Along(e) - m_start);
 		};
 		PointerReleased += (_, e) => ReleasePointerCapture(e.Pointer);
+	}
+
+	private double Along(PointerRoutedEventArgs e)
+	{
+		Windows.Foundation.Point at = e.GetCurrentPoint(null).Position;
+		return m_vertical ? at.Y : at.X;
+	}
+
+	protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+	private sealed class Peer(ResizeGrip owner) : FrameworkElementAutomationPeer(owner)
+	{
+		protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Thumb;
+
+		protected override string GetClassNameCore() => nameof(ResizeGrip);
 	}
 }
 
