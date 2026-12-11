@@ -35,8 +35,9 @@ int main(int argc, char *argv[])
 	if (!arguments.empty() && !service)
 	{
 		auto core = make_core(settings);
-		// MAME needs a window unless the last -video is none
-		if (pinesy::core::headless::video_none(arguments))
+		// a window only for a run that starts a machine without -video
+		// none; a MAME command such as -listxml needs none
+		if (!core->headless_window(arguments))
 			return core->headless(arguments, nullptr);
 		return run_headless_in_window(*core, arguments);
 	}

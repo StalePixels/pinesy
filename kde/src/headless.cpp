@@ -13,8 +13,9 @@ int runHeadless(int argc, char **argv)
 	const int count = int(arguments.size());
 	const char *const *values = arguments.data();
 
-	// With -video none MAME needs no window, and no toolkit at all.
-	if (pinesy_core_video_none(count, values))
+	// A window, and with it Qt, only for a run that starts a machine
+	// without -video none; a MAME command such as -listxml needs neither.
+	if (!pinesy_core_headless_window(Core::instance()->handle(), count, values))
 		return pinesy_core_headless(Core::instance()->handle(), count, values, nullptr);
 
 	// The machine gets its own window; closing it stops the machine. Qt

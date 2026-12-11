@@ -95,7 +95,7 @@ Any arguments make the executable run MAME with them and no app user interface, 
 <build-dir>/bin/pinesy-kde -- tbblue -video none -sound none -seconds_to_run 10
 ```
 
-With `-video none` there is no window and Qt is not started. Otherwise the machine gets its own window, as in a run from the app, and closing it stops the machine. Qt sees only the program name, so no MAME option reaches it.
+A run that starts a machine without `-video none` gets its own window, as in a run from the app, and closing it stops the machine. Qt sees only the program name, so no MAME option reaches it. Any other run, such as one with `-video none` or a MAME command like `-listxml` or `-showconfig`, has no window and does not start Qt: `pinesy_core_headless_window()` asks MAME's own parser whether the command line starts a machine.
 
 ## Desktop file and MIME type
 

@@ -100,4 +100,4 @@ GSETTINGS_SCHEMA_DIR=<build-dir>/schemas <build-dir>/pinesy -- tbblue -video non
 <prefix>/bin/pinesy -- tbblue -video none -sound none -seconds_to_run 10
 ```
 
-With `-video none`, no window opens and no display is needed. Otherwise the machine gets a window, and closing it stops the machine.
+A run that starts a machine without `-video none` gets a window, and closing it stops the machine. Any other run, such as one with `-video none` or a MAME command like `-listxml` or `-showconfig`, opens no window and needs no display: `pinesy_core_headless_window()` asks MAME's own parser whether the command line starts a machine.

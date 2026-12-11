@@ -1,8 +1,9 @@
 // Command-line mode: MAME runs with the given command line, as `mame`
 // would, through the core's headless mode (pinesy_core_headless()),
 // which puts the app's own paths first, so the caller's options
-// override them. With -video none there is no window at all; otherwise
-// the machine gets its own window, and closing it stops the machine.
+// override them. A run that starts a machine without -video none gets a
+// machine window, and closing it stops the machine. Any other run, such
+// as -video none or a MAME command like -listxml, has no machine window.
 
 import AppKit
 
@@ -12,7 +13,7 @@ enum Headless {
         // MAME pumps AppKit events while it runs, so NSApp must exist.
         let app = NSApplication.shared
 
-        if Core.videoNone(arguments) {
+        if !Core.headlessWindow(arguments) {
             // The prohibited policy keeps the process out of the Dock and
             // stops it taking focus. A process with that policy cannot show
             // windows, so a run with MAME's debugger windows is a regular app.

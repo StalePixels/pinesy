@@ -262,8 +262,12 @@ enum Core {
 
     // MARK: - Headless mode
 
-    static func videoNone(_ arguments: [String]) -> Bool {
-        withCStrings(arguments) { pinesy_core_video_none($0, $1) != 0 }
+    /// True when headless mode with these arguments shows a machine
+    /// window: MAME's command line starts a machine, and not with -video
+    /// none. A MAME command such as -listxml needs no window.
+    static func headlessWindow(_ arguments: [String]) -> Bool {
+        let core = current
+        return withCStrings(arguments) { pinesy_core_headless_window(core, $0, $1) != 0 }
     }
 
     static func opensDebuggerWindows(_ arguments: [String]) -> Bool {
