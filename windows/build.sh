@@ -14,7 +14,6 @@
 #   Pinesy.exe and the .NET runtime and Windows App SDK it runs on
 #       (dotnet publish, self-contained, so Windows needs nothing more)
 #   Pinesy.com, the console twin of Pinesy.exe (console/pinesy-com.c)
-#   WinSparkle.dll, the updater (winsparkle.sh)
 #   libmame_pinesy.dll, libpinesy.dll, pinesy-pi.exe (the program that runs
 #       the Pi, which the engine looks for beside itself) and the MinGW and
 #       MSYS2 DLLs they need
@@ -81,10 +80,6 @@ version_options=()
 [ -z "$version" ] || version_options=("-p:InformationalVersion=$version")
 "$dotnet" publish "$(cygpath -w "$here/Pinesy.csproj")" -c Release -nologo \
 	-o "$(cygpath -w "$out")" "${version_options[@]}"
-
-# WinSparkle, the updater
-winsparkle=$("$here/winsparkle.sh")
-cp "$winsparkle/x64/Release/WinSparkle.dll" "$out/"
 
 # the console twin
 gcc -std=c11 -municode -O2 -Wall -Wextra -Werror -o "$out/Pinesy.com" "$here/console/pinesy-com.c"

@@ -240,6 +240,15 @@ internal sealed unsafe class Core : IDisposable
 	// The track's appcast; null for a local build.
 	public string? AppcastUrl => CoreApi.Take(CoreApi.pinesy_core_appcast_url(m_core));
 
+	// The newest build in an appcast's text that a system of that version
+	// can run: version, url, length and signature. Null when there is none.
+	public static JsonObject? AppcastNewest(string appcast, string systemVersion) =>
+		Parse(CoreApi.Take(CoreApi.pinesy_core_appcast_newest(appcast, systemVersion))) as JsonObject;
+
+	// True when signature is a valid EdDSA signature of the file by the key.
+	public static bool UpdateSignatureValid(string file, string signature, string publicKey) =>
+		CoreApi.pinesy_core_update_signature_valid(file, signature, publicKey) != 0;
+
 	public bool UpdateChecks => CoreApi.pinesy_core_update_checks(m_core) != 0;
 
 	public bool UpdateNotice(string build) => CoreApi.pinesy_core_update_notice(m_core, build, 0) != 0;

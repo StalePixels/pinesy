@@ -662,9 +662,9 @@ bool restorable(const std::vector<std::string> &arguments);
 //  its version and how it was delivered, in the file
 //  build-identity.json in its resources folder. A local build
 //  has none, and never looks for updates. Each front end finds the
-//  newest build in its own way (Sparkle, the Flatpak repository
-//  and portal, the apt repository); these rules decide what it
-//  shows.
+//  newest build in its own way (Sparkle, the appcast, the Flatpak
+//  repository and portal, the apt repository); these rules decide
+//  what it shows.
 //------------------------------------------------------------
 
 namespace updates {
@@ -676,7 +676,7 @@ struct Identity
 {
 	std::string track;     // "ci", "nightly" or "release"
 	std::string version;   // compared with compare_versions()
-	std::string kind;      // "macos" (Sparkle), "flatpak" or "deb"
+	std::string kind;      // "macos" (Sparkle), "windows", "flatpak" or "deb"
 	bool ci_build() const { return !track.empty() && !version.empty() && !kind.empty(); }
 	bool operator==(const Identity &) const = default;
 };
@@ -736,9 +736,32 @@ Texts texts(const Identity &identity, const std::string &build, bool newer_known
 std::string track_url(const Identity &identity);
 
 // The appcast of the track: <track>/windows/appcast.xml for a "windows"
-// build, which WinSparkle reads, else <track>/macos/appcast.xml, which
-// Sparkle reads.
+// build, which the Windows app reads, else <track>/macos/appcast.xml,
+// which Sparkle reads. Both are in Sparkle's appcast format.
 std::string appcast_url(const Identity &identity);
+
+// An update in an appcast: an <item> with its <enclosure>.
+struct AppcastItem
+{
+	std::string version;         // sparkle:version
+	std::string url;             // the enclosure's url
+	std::uint64_t length = 0;    // the enclosure's length, in bytes
+	std::string signature;       // the enclosure's sparkle:edSignature, base64
+	bool operator==(const AppcastItem &) const = default;
+};
+
+// The newest update in an appcast's text, by compare_versions(): an item
+// with a version, an enclosure url and an EdDSA signature. An item with a
+// sparkle:minimumSystemVersion newer than system_version is skipped; an
+// empty system_version skips none. An empty version when there is none.
+AppcastItem appcast_newest(std::string_view appcast, std::string_view system_version);
+
+// True when signature (base64) is a valid Ed25519 signature of the whole
+// content of file (a UTF-8 path) by public_key (base64), as CI signs
+// every update and Sparkle checks it (sparkle:edSignature). False when
+// the file cannot be read, or the signature or the key is not base64 of
+// the right size.
+bool signature_valid(std::string_view file, std::string_view signature, std::string_view public_key);
 
 // The Debian architecture this build runs on ("amd64", "arm64").
 std::string debian_architecture();

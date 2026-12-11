@@ -14,7 +14,7 @@
 ; update first waits for a Pinesy that runs from the folder to end, then
 ; replaces the folder's whole content, so no file of an older build stays.
 ;
-; /S installs with no questions (WinSparkle's updates use it), and /RUN
+; /S installs with no questions (the app's updates use it), and /RUN
 ; then starts the app.
 ;
 ; With -DSIGN=<command>, NSIS runs "<command> <file>" on the uninstaller

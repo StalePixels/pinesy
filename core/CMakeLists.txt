@@ -1,7 +1,7 @@
 # libpinesy: the shared core of the pinesy front ends.
 
 cmake_minimum_required(VERSION 3.20)
-project(pinesy_core LANGUAGES CXX)
+project(pinesy_core LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,11 +40,19 @@ add_library(pinesy SHARED
 	src/json.cpp
 	src/mame_data.cpp
 	src/recent.cpp
+	src/signature.cpp
 	src/updates.cpp
-	src/window.cpp)
+	src/window.cpp
+	# Ed25519 for update signatures, as Monocypher releases it
+	third_party/monocypher/monocypher.c
+	third_party/monocypher/monocypher-ed25519.c)
+set_source_files_properties(
+	third_party/monocypher/monocypher.c
+	third_party/monocypher/monocypher-ed25519.c
+	PROPERTIES LANGUAGE C)
 target_include_directories(pinesy
 	PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
-	PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+	PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/monocypher")
 target_link_libraries(pinesy PUBLIC mame_pinesy)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 	target_compile_options(pinesy PRIVATE -Wall -Wextra)

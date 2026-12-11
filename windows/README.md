@@ -58,7 +58,13 @@ An unsigned setup program shows Windows SmartScreen's "Windows protected your PC
 
 ## Updates
 
-A build that CI published (kind `windows`) reads its track's appcast, `<track>/windows/appcast.xml`, once at startup, and the core decides whether the newest build in it gets the out-of-date notice. The notice is a bar at the top of the app's windows (`UpdateBar.cs`), with the core's texts and choices; closing the bar chooses nothing. After Update, WinSparkle (`winsparkle.sh` gets it) reads the appcast again, shows its own window while it downloads the build, checks the download's EdDSA signature against the key in `Updates.cs`, the public half of the key CI signs every update with, and runs the setup program with `/S /RUN`. The app then quits so the setup program can replace it, and the new build starts. While a machine runs, WinSparkle does not start the setup program.
+A build that CI published (kind `windows`) reads its track's appcast, `<track>/windows/appcast.xml`, once at startup. The core picks the newest build in it that this Windows can run (`pinesy_core_appcast_newest()`) and decides whether it gets the out-of-date notice. Every step of the update shows in a bar at the top of the app's windows (`UpdateBar.cs`), the same bar in each window:
+
+- The notice, with the core's texts and choices. Closing it chooses nothing.
+- After Update, the app downloads the build's setup program from the appcast's enclosure into `%TEMP%\Pinesy-update`. The bar shows the progress, and Cancel stops the download.
+- The core checks the download's EdDSA signature (`pinesy_core_update_signature_valid()`) against the key in `Updates.cs`, the public half of the key CI signs every update with. A download with no valid signature, or of the wrong size, is not installed, and the bar says why.
+- While a machine runs, the bar says that the update is ready and installs when the machine stops.
+- The app then quits, as File > Exit does, so a configuration with unsaved changes asks first. When it has ended, it runs the setup program with `/S /RUN`. The setup program waits for the app to end, replaces it, and starts the new build. The next start deletes the downloaded setup program.
 
 ## The debugger
 

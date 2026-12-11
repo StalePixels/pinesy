@@ -18,6 +18,8 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <utility>
+#include <vector>
 
 namespace pinesy::core::updates {
 
@@ -139,6 +141,154 @@ long long number_of(const std::string &part)
 	return std::strtoll(part.c_str(), nullptr, 10);
 }
 
+//------------------------------------------------------------
+//  Reading an appcast
+//
+//  An appcast is RSS with Sparkle's namespace. The reader takes
+//  only what the appcast needs: elements, attributes, text and
+//  the namespace declarations. Comments, processing
+//  instructions and the document type are skipped, and CDATA
+//  is text.
+//------------------------------------------------------------
+
+constexpr std::string_view sparkle_namespace = "http://www.andymatuschak.org/xml-namespaces/sparkle";
+
+// Text with XML's references replaced: the five named entities and
+// character references.
+std::string unescape(std::string_view text)
+{
+	std::string out;
+	std::size_t i = 0;
+	while (i < text.size())
+	{
+		const std::size_t amp = text.find('&', i);
+		if (amp == std::string_view::npos)
+		{
+			out += text.substr(i);
+			break;
+		}
+		out += text.substr(i, amp - i);
+		const std::size_t semi = text.find(';', amp);
+		if (semi == std::string_view::npos)
+		{
+			out += text.substr(amp);
+			break;
+		}
+		const std::string_view name = text.substr(amp + 1, semi - amp - 1);
+		if (name == "amp") out += '&';
+		else if (name == "lt") out += '<';
+		else if (name == "gt") out += '>';
+		else if (name == "quot") out += '"';
+		else if (name == "apos") out += '\'';
+		else if (name.size() > 1 && name[0] == '#')
+		{
+			const bool hex = name[1] == 'x' || name[1] == 'X';
+			const std::string digits(name.substr(hex ? 2 : 1));
+			const unsigned long code = std::strtoul(digits.c_str(), nullptr, hex ? 16 : 10);
+			// UTF-8
+			if (code < 0x80) out += char(code);
+			else if (code < 0x800)
+			{
+				out += char(0xc0 | (code >> 6));
+				out += char(0x80 | (code & 0x3f));
+			}
+			else if (code < 0x10000)
+			{
+				out += char(0xe0 | (code >> 12));
+				out += char(0x80 | ((code >> 6) & 0x3f));
+				out += char(0x80 | (code & 0x3f));
+			}
+			else
+			{
+				out += char(0xf0 | (code >> 18));
+				out += char(0x80 | ((code >> 12) & 0x3f));
+				out += char(0x80 | ((code >> 6) & 0x3f));
+				out += char(0x80 | (code & 0x3f));
+			}
+		}
+		else
+		{
+			out += text.substr(amp, semi - amp + 1);
+		}
+		i = semi + 1;
+	}
+	return out;
+}
+
+struct Attribute
+{
+	std::string name;    // as written, with its prefix
+	std::string value;   // with references replaced
+};
+
+// The attributes in the inside of a start tag, after its name.
+std::vector<Attribute> attributes_of(std::string_view tag)
+{
+	std::vector<Attribute> list;
+	std::size_t i = 0;
+	while (i < tag.size())
+	{
+		while (i < tag.size() && std::isspace(static_cast<unsigned char>(tag[i]))) i++;
+		const std::size_t name_start = i;
+		while (i < tag.size() && tag[i] != '=' && !std::isspace(static_cast<unsigned char>(tag[i]))) i++;
+		const std::string_view name = tag.substr(name_start, i - name_start);
+		while (i < tag.size() && std::isspace(static_cast<unsigned char>(tag[i]))) i++;
+		if (name.empty() || i >= tag.size() || tag[i] != '=') break;
+		i++;
+		while (i < tag.size() && std::isspace(static_cast<unsigned char>(tag[i]))) i++;
+		if (i >= tag.size() || (tag[i] != '"' && tag[i] != '\'')) break;
+		const char quote = tag[i++];
+		const std::size_t end = tag.find(quote, i);
+		if (end == std::string_view::npos) break;
+		list.push_back({ std::string(name), unescape(tag.substr(i, end - i)) });
+		i = end + 1;
+	}
+	return list;
+}
+
+// An element of the appcast, as the reader meets it.
+struct Element
+{
+	std::string name;                   // as written, with its prefix
+	std::vector<Attribute> attributes;
+	std::vector<std::pair<std::string, std::string>> namespaces;   // prefix, URI ("" for the default)
+	std::string text;
+};
+
+// The namespace URI of a prefix, from the innermost declaration.
+std::string_view namespace_of(const std::vector<Element> &open, std::string_view prefix)
+{
+	for (auto e = open.rbegin(); e != open.rend(); ++e)
+		for (const auto &[declared, uri] : e->namespaces)
+			if (declared == prefix) return uri;
+	return {};
+}
+
+// True when a qualified name (element or attribute) is local in the
+// Sparkle namespace.
+bool is_sparkle(const std::vector<Element> &open, std::string_view qualified, std::string_view local)
+{
+	const std::size_t colon = qualified.find(':');
+	if (colon == std::string_view::npos || qualified.substr(colon + 1) != local) return false;
+	return namespace_of(open, qualified.substr(0, colon)) == sparkle_namespace;
+}
+
+// A Sparkle attribute of an element; empty when it has none.
+std::string sparkle_attribute(const std::vector<Element> &open, const Element &element, std::string_view local)
+{
+	for (const Attribute &a : element.attributes)
+		if (is_sparkle(open, a.name, local)) return a.value;
+	return {};
+}
+
+// The attribute of an element with no prefix; empty when it has none.
+std::string plain_attribute(const Element &element, std::string_view name)
+{
+	for (const Attribute &a : element.attributes)
+		if (a.name == name) return a.value;
+	return {};
+}
+
 } // anonymous namespace
 
 Identity read_identity(const std::string &resources_folder)
@@ -258,8 +408,121 @@ std::string track_url(const Identity &identity)
 
 std::string appcast_url(const Identity &identity)
 {
-	// WinSparkle reads the same appcast format as Sparkle
+	// the same format for both: Sparkle's
 	return track_url(identity) + (identity.kind == "windows" ? "windows" : "macos") + "/appcast.xml";
+}
+
+AppcastItem appcast_newest(std::string_view appcast, std::string_view system_version)
+{
+	AppcastItem newest;
+	AppcastItem item;      // the item being read
+	std::string minimum;   // its sparkle:minimumSystemVersion
+	std::vector<Element> open;
+
+	auto start_element = [&](Element element) {
+		for (const Attribute &a : element.attributes)
+		{
+			if (a.name == "xmlns") element.namespaces.emplace_back("", a.value);
+			else if (a.name.starts_with("xmlns:")) element.namespaces.emplace_back(a.name.substr(6), a.value);
+		}
+		open.push_back(std::move(element));
+		const Element &e = open.back();
+		if (e.name == "item")
+		{
+			item = {};
+			minimum.clear();
+		}
+		else if (e.name == "enclosure")
+		{
+			item.url = plain_attribute(e, "url");
+			item.length = std::strtoull(plain_attribute(e, "length").c_str(), nullptr, 10);
+			item.signature = sparkle_attribute(open, e, "edSignature");
+			// an older appcast puts the version on the enclosure
+			if (item.version.empty()) item.version = sparkle_attribute(open, e, "version");
+		}
+	};
+	auto end_element = [&]() {
+		if (open.empty()) return;
+		const Element &e = open.back();
+		auto trimmed = [](const std::string &s) {
+			const auto first = s.find_first_not_of(" \t\r\n");
+			return first == std::string::npos ? std::string() : s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
+		};
+		if (is_sparkle(open, e.name, "version"))
+			item.version = trimmed(e.text);
+		else if (is_sparkle(open, e.name, "minimumSystemVersion"))
+			minimum = trimmed(e.text);
+		else if (e.name == "item")
+		{
+			const bool runs = minimum.empty() || system_version.empty() || compare_versions(minimum, system_version) <= 0;
+			if (runs && !item.version.empty() && !item.url.empty() && !item.signature.empty()
+				&& (newest.version.empty() || compare_versions(item.version, newest.version) > 0))
+				newest = item;
+		}
+		open.pop_back();
+	};
+
+	std::size_t i = 0;
+	while (i < appcast.size())
+	{
+		const std::size_t lt = appcast.find('<', i);
+		const std::string_view text = appcast.substr(i, lt == std::string_view::npos ? std::string_view::npos : lt - i);
+		if (!open.empty()) open.back().text += unescape(text);
+		if (lt == std::string_view::npos) break;
+		const std::string_view rest = appcast.substr(lt);
+		std::size_t end;
+		if (rest.starts_with("<!--"))
+		{
+			end = appcast.find("-->", lt);
+			i = end == std::string_view::npos ? appcast.size() : end + 3;
+		}
+		else if (rest.starts_with("<![CDATA["))
+		{
+			end = appcast.find("]]>", lt);
+			const std::size_t from = lt + 9;
+			if (!open.empty()) open.back().text += appcast.substr(from, end == std::string_view::npos ? std::string_view::npos : end - from);
+			i = end == std::string_view::npos ? appcast.size() : end + 3;
+		}
+		else if (rest.starts_with("<?"))
+		{
+			end = appcast.find("?>", lt);
+			i = end == std::string_view::npos ? appcast.size() : end + 2;
+		}
+		else if (rest.starts_with("<!"))
+		{
+			// the document type; an internal subset is not read
+			end = appcast.find('>', lt);
+			i = end == std::string_view::npos ? appcast.size() : end + 1;
+		}
+		else if (rest.starts_with("</"))
+		{
+			end = appcast.find('>', lt);
+			end_element();
+			i = end == std::string_view::npos ? appcast.size() : end + 1;
+		}
+		else
+		{
+			// a start tag: the end is the first '>' outside quotes
+			char quote = 0;
+			end = lt + 1;
+			while (end < appcast.size() && (quote || appcast[end] != '>'))
+			{
+				if (quote && appcast[end] == quote) quote = 0;
+				else if (!quote && (appcast[end] == '"' || appcast[end] == '\'')) quote = appcast[end];
+				end++;
+			}
+			if (end >= appcast.size()) break;
+			std::string_view inside = appcast.substr(lt + 1, end - lt - 1);
+			const bool empty = inside.ends_with('/');
+			if (empty) inside.remove_suffix(1);
+			std::size_t name_end = 0;
+			while (name_end < inside.size() && !std::isspace(static_cast<unsigned char>(inside[name_end]))) name_end++;
+			start_element({ std::string(inside.substr(0, name_end)), attributes_of(inside.substr(name_end)), {}, {} });
+			if (empty) end_element();
+			i = end + 1;
+		}
+	}
+	return newest;
 }
 
 std::string debian_architecture()

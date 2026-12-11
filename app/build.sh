@@ -122,12 +122,19 @@ done
 core=$here/../core
 core_lib=$out/core/libpinesy.dylib
 mkdir -p "$out/core"
+# Monocypher, the core's Ed25519, is C
+monocypher=$core/third_party/monocypher
+for source in monocypher monocypher-ed25519; do
+	clang -std=c99 -O2 -Wall -Wextra \
+		-target arm64-apple-macos26.0 \
+		-c -o "$out/core/$source.o" "$monocypher/$source.c"
+done
 clang++ -std=c++20 -O2 -Wall -Wextra \
 	-target arm64-apple-macos26.0 \
 	-dynamiclib -install_name @rpath/libpinesy.dylib \
-	-I "$core/include" -I "$core/src" -I "$here/../engine/include" \
+	-I "$core/include" -I "$core/src" -I "$monocypher" -I "$here/../engine/include" \
 	-L "$(dirname "$mame_lib")" -lmame_pinesy \
-	-o "$core_lib" "$core"/src/*.cpp
+	-o "$core_lib" "$core"/src/*.cpp "$out/core/monocypher.o" "$out/core/monocypher-ed25519.o"
 
 swiftc -swift-version 6 -O \
 	-target arm64-apple-macos26.0 \

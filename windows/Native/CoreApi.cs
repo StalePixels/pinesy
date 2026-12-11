@@ -145,6 +145,12 @@ internal static unsafe partial class CoreApi
 	public static partial byte* pinesy_core_appcast_url(nint core);
 
 	[LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+	public static partial byte* pinesy_core_appcast_newest(string appcast, string systemVersion);
+
+	[LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+	public static partial int pinesy_core_update_signature_valid(string file, string signature, string publicKey);
+
+	[LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
 	public static partial int pinesy_core_compare_versions(string a, string b);
 
 	[LibraryImport(Library)]

@@ -504,7 +504,7 @@ int pinesy_core_restorable(const char *arguments);
 //
 //  A CI build carries its identity: its track ("ci", "nightly"
 //  or "release"), its version, and its kind: "macos" (Sparkle
-//  updates it), "windows" (WinSparkle updates it), "flatpak" (the
+//  updates it), "windows" (the app updates itself), "flatpak" (the
 //  Flatpak portal) or "deb" (the user updates it with the
 //  system's package manager). It is
 //  the JSON object in build-identity.json in the resources
@@ -555,9 +555,27 @@ char *pinesy_core_update_choice(pinesy_core *core, int choice, const char *build
 char *pinesy_core_update_texts(const pinesy_core *core, const char *build, int newer_known);
 
 // The appcast for the build's track: <server>/<track>/windows/appcast.xml
-// for a "windows" build (WinSparkle), else
-// <server>/<track>/macos/appcast.xml (Sparkle). NULL for a local build.
+// for a "windows" build, else <server>/<track>/macos/appcast.xml
+// (Sparkle). Both are in Sparkle's appcast format. NULL for a local
+// build.
 char *pinesy_core_appcast_url(const pinesy_core *core);
+
+// The newest update in the text of an appcast, as a JSON object:
+// version (sparkle:version), url and length (the enclosure's url and
+// its length in bytes) and signature (the enclosure's
+// sparkle:edSignature, base64). Only items with all of these count,
+// and the newest is by pinesy_core_compare_versions(). An item with a
+// sparkle:minimumSystemVersion newer than system_version, the version
+// of the system the app runs on, is skipped; NULL or "" skips none.
+// NULL when appcast is NULL or has no such item.
+char *pinesy_core_appcast_newest(const char *appcast, const char *system_version);
+
+// 1 when signature is a valid EdDSA (Ed25519) signature of the whole
+// content of file by public_key, as CI signs every update and the
+// appcast gives it: signature and public_key in base64, file a UTF-8
+// path. 0 when it is not, when the file cannot be read, or when an
+// argument is NULL or not base64 of the right size.
+int pinesy_core_update_signature_valid(const char *file, const char *signature, const char *public_key);
 
 // The apt Packages index for the build's track and the architecture
 // it runs on, <server>/<track>/dists/sid/main/binary-<arch>/Packages.

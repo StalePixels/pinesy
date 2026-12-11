@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -974,6 +975,96 @@ void test_updates(pinesy_core *core)
 	check(take(pinesy_core_apt_newest_version(packages, "pinesy-kde")) == "0.1.30"
 			&& take(pinesy_core_apt_newest_version(packages, "gone")) == "<NULL>",
 			"pinesy_core_apt_newest_version() gives the same answers");
+
+	// an appcast as CI writes it, with a newer build for a newer
+	// system, a build with no signature and an item with no enclosure
+	const char *appcast = R"(<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel>
+<title>Pi/Ne-Sy, ci</title>
+<!-- <item><sparkle:version>9.9</sparkle:version></item> -->
+<item>
+<title>Pi/Ne-Sy 0.1.20261212.0100</title>
+<sparkle:version>0.1.20261212.0100</sparkle:version>
+<sparkle:minimumSystemVersion>10.0.26100</sparkle:minimumSystemVersion>
+<enclosure url="https://example.com/a.exe" length="1" type="application/octet-stream" sparkle:edSignature="QQ=="/>
+</item>
+<item>
+<title>Pi/Ne-Sy 0.1.20261211.0148</title>
+<sparkle:version>0.1.20261211.0148</sparkle:version>
+<sparkle:minimumSystemVersion>10.0.17763</sparkle:minimumSystemVersion>
+<enclosure url="https://example.com/ci/windows/0.1.20261211.0148/Pinesy-0.1.20261211.0148-setup.exe?a=1&amp;b=2" length="105906176" type="application/octet-stream" sparkle:os="windows-x64" sparkle:installerArguments="/S /RUN" sparkle:edSignature="cgSRe5fMGk9PMqEyWcZEiO2+FHsXsFXHCrz5307RcmwH3ZUDiyNNAgysTGvogh2Hmfpp8eTR427Qvt8Cwqx2AA=="/>
+</item>
+<item>
+<sparkle:version>0.1.20261210.0900</sparkle:version>
+<enclosure url="https://example.com/b.exe" length="2" sparkle:edSignature="Qg=="/>
+</item>
+<item><sparkle:version>0.1.20261213.0000</sparkle:version><enclosure url="https://example.com/unsigned.exe" length="3"/></item>
+<item><sparkle:version>0.1.20261214.0000</sparkle:version></item>
+</channel>
+</rss>
+)";
+	const updates::AppcastItem windows10 = updates::appcast_newest(appcast, "10.0.19045");
+	check(windows10.version == "0.1.20261211.0148" && windows10.length == 105906176
+					&& windows10.url == "https://example.com/ci/windows/0.1.20261211.0148/Pinesy-0.1.20261211.0148-setup.exe?a=1&b=2"
+					&& windows10.signature == "cgSRe5fMGk9PMqEyWcZEiO2+FHsXsFXHCrz5307RcmwH3ZUDiyNNAgysTGvogh2Hmfpp8eTR427Qvt8Cwqx2AA==",
+			"the newest signed update in an appcast that the system can run");
+	check(updates::appcast_newest(appcast, "10.0.26200").version == "0.1.20261212.0100"
+					&& updates::appcast_newest(appcast, "").version == "0.1.20261212.0100",
+			"an update for a newer system counts on that system, or with no system version");
+	check(updates::appcast_newest("<rss><channel></channel></rss>", "").version.empty()
+					&& updates::appcast_newest("not xml <<", "").version.empty(),
+			"an appcast with no update gives none");
+	const char *other_prefix = R"(<rss xmlns:s="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+<item><s:version>2.0</s:version><enclosure url="u2" length="5" s:edSignature="c2ln"/></item>
+<item><enclosure s:version="3.0" url='u3' length='6' s:edSignature='c2ln'/></item>
+<item><other:version xmlns:other="urn:x">9.0</other:version><enclosure url="u9" length="1" other:edSignature="c2ln" xmlns:other="urn:x"/></item>
+</channel></rss>)";
+	check(updates::appcast_newest(other_prefix, "").url == "u3",
+			"an appcast reader follows the namespace, not the prefix, and takes a version on the enclosure");
+	const json::Value newest = parse(pinesy_core_appcast_newest(appcast, "10.0.19045"));
+	check(text_of(newest, "version") == "0.1.20261211.0148" && member(newest, "length")
+					&& member(newest, "length")->number() == 105906176.0 && text_of(newest, "signature").size() == 88,
+			"pinesy_core_appcast_newest() gives the same update");
+	check(take(pinesy_core_appcast_newest("<rss/>", nullptr)) == "<NULL>" && take(pinesy_core_appcast_newest(nullptr, "")) == "<NULL>",
+			"pinesy_core_appcast_newest() gives NULL with no update");
+
+	// Ed25519: RFC 8032's first test (the empty message), and a file
+	// of several of the reader's 1 MiB pieces signed with that key
+	namespace fs = std::filesystem;
+	const std::string key = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+	const fs::path signed_folder = fs::path(PINESY_TEST_DATA) / "signed";
+	fs::create_directories(signed_folder);
+	const fs::path empty_file = signed_folder / "empty";
+	std::ofstream(empty_file, std::ios::binary).close();
+	check(updates::signature_valid(empty_file.string(),
+				"5VZDAMNgrHKQhuLMgG6CioSHfx645dl02HPgZSJJAVVfuIIVkKM7rMYeOXAc+bRr0lv18FlbviRlUUFDjnoQCw==", key),
+			"RFC 8032's first Ed25519 signature is valid");
+	const fs::path large = signed_folder / "Pinesy-setup.exe";
+	{
+		std::string content(3 * 1024 * 1024 + 5, '\0');
+		for (std::size_t i = 0; i < content.size(); i++) content[i] = char((i * 7) % 251);
+		std::ofstream(large, std::ios::binary).write(content.data(), std::streamsize(content.size()));
+	}
+	const std::string large_signature = "cgSRe5fMGk9PMqEyWcZEiO2+FHsXsFXHCrz5307RcmwH3ZUDiyNNAgysTGvogh2Hmfpp8eTR427Qvt8Cwqx2AA==";
+	check(updates::signature_valid(large.string(), large_signature, key), "a large file's signature is valid");
+	check(pinesy_core_update_signature_valid(large.string().c_str(), large_signature.c_str(), key.c_str()) == 1,
+			"pinesy_core_update_signature_valid() takes it");
+	{
+		std::fstream change(large, std::ios::binary | std::ios::in | std::ios::out);
+		change.seekp(2 * 1024 * 1024 + 17);
+		change.put('\x55');
+	}
+	check(!updates::signature_valid(large.string(), large_signature, key), "a file with even a single changed byte has no valid signature");
+	check(!updates::signature_valid(empty_file.string(),
+				"5VZDAMNgrHKQhuLMgG6CioSHfx645dl02HPgZSJJAVVfuIIVkKM7rMYeOXAc+bRr0lv18FlbviRlUUFDjnoQCw==",
+				"Pu+jxaE+ygSOh4LSBwP4r7YmG06uZslGUY5Ye6DrCXE="),
+			"a signature is not valid with another key");
+	check(!updates::signature_valid((signed_folder / "missing").string(), large_signature, key)
+					&& !updates::signature_valid(empty_file.string(), "not base64!", key)
+					&& !updates::signature_valid(empty_file.string(), "QQ==", key)
+					&& pinesy_core_update_signature_valid(nullptr, "", "") == 0,
+			"a missing file, or a signature that is not base64 of 64 bytes, is not valid");
 
 	const char *info = "[Application]\nname=com.stalepixels.Pinesy\nruntime=runtime/org.gnome.Platform/x86_64/49\n\n"
 			"[Instance]\ninstance-id=12\nbranch=nightly\narch=x86_64\n"

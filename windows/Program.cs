@@ -59,7 +59,7 @@ internal static class Program
 
 		Engine.StderrCapture();
 		StartXaml(() => new App(activation));
-		Updates.Stop();
+		Updates.RunSetup();
 		return ExitCode;
 	}
 

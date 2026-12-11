@@ -88,7 +88,8 @@ git clone https://github.com/StalePixels/pinesy.git
 cd pinesy
 ./build-mame.sh --windows
 cmake -S core -B build/core -G Ninja \
-    -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++
+    -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+    -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++
 cmake --build build/core
 ```
 

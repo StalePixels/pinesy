@@ -548,6 +548,24 @@ char *pinesy_core_appcast_url(const pinesy_core *core)
 	return identity.ci_build() ? give(updates::appcast_url(identity)) : nullptr;
 }
 
+char *pinesy_core_appcast_newest(const char *appcast, const char *system_version)
+{
+	if (!appcast) return nullptr;
+	const updates::AppcastItem item = updates::appcast_newest(appcast, system_version ? system_version : "");
+	if (item.version.empty()) return nullptr;
+	return give(json::Object{
+		{ "version", item.version },
+		{ "url", item.url },
+		{ "length", double(item.length) },
+		{ "signature", item.signature } });
+}
+
+int pinesy_core_update_signature_valid(const char *file, const char *signature, const char *public_key)
+{
+	if (!file || !signature || !public_key) return 0;
+	return updates::signature_valid(file, signature, public_key) ? 1 : 0;
+}
+
 char *pinesy_core_apt_packages_url(const pinesy_core *core)
 {
 	if (!core) return nullptr;
