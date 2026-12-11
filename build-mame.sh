@@ -126,6 +126,18 @@ fi
 sources=$SOURCES
 
 if [ $windows = 1 ]; then
+	# The engine builds libfdt in, from QEMU's dtc subproject. QEMU's own
+	# build fetches it only when the system has no libfdt, so it is
+	# fetched here, at the revision QEMU's wrap file pins.
+	dtc=$here/qemu/subprojects/dtc
+	if [ ! -f "$dtc/libfdt/fdt.c" ]; then
+		url=$(sed -n 's/^url *= *//p' "$here/qemu/subprojects/dtc.wrap")
+		revision=$(sed -n 's/^revision *= *//p' "$here/qemu/subprojects/dtc.wrap")
+		rm -rf "$dtc"
+		git init -q "$dtc"
+		git -C "$dtc" fetch -q --depth 1 "$url" "$revision"
+		git -C "$dtc" checkout -q FETCH_HEAD
+	fi
 	QEMU_CROSS_PREFIX=$cross bash "$mame/scripts/build-qemu.sh"
 	if [ -n "$cross" ]; then
 		# MAME's makefile takes the target's processor from the build host

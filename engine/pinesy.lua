@@ -277,7 +277,7 @@ project ("osd_" .. _OPTIONS["osd"])
 	if PINESY_WINDOWS then
 		-- MAME links the DLL with -static, and MinGW systems differ in
 		-- whether they have a static libfdt, so libfdt is built in, from
-		-- the copy QEMU's build fetches before the engine builds
+		-- QEMU's dtc subproject, which build-mame.sh fetches
 		files {
 			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt.c",
 			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_addresses.c",
