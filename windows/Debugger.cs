@@ -17,6 +17,7 @@
 // exits, and the next run with the debugger opens the same windows, at
 // the same places and sizes, showing the same things.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Xml;
@@ -426,6 +427,7 @@ internal sealed class Choice
 	{
 		var item = new RadioMenuFlyoutItem { Text = text, GroupName = m_group, IsChecked = value == Value };
 		item.Click += (_, _) => Choose(value);
+		DebuggerWindow.Remember(item, () => Choose(value));
 		if (key != VirtualKey.None)
 			item.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = key, Modifiers = modifiers });
 		m_items.Add((value, item));
@@ -608,9 +610,9 @@ internal abstract unsafe class DebuggerWindow
 			view.Refresh();
 	}
 
-	public void Hide() => Window.AppWindow.Hide();
+	public virtual void Hide() => Window.AppWindow.Hide();
 
-	public void Show()
+	public virtual void Show()
 	{
 		if (!Window.AppWindow.IsVisible)
 			Window.AppWindow.Show(false);
@@ -631,6 +633,42 @@ internal abstract unsafe class DebuggerWindow
 	// Close Window (Ctrl+W).
 	protected virtual void CloseWindow() => Window.Close();
 
+	// The action of each menu item, for another window that takes the
+	// items' keys: a floating dock.
+	private static readonly ConditionalWeakTable<MenuFlyoutItem, Action> s_actions = new();
+
+	public static void Remember(MenuFlyoutItem item, Action action) => s_actions.AddOrUpdate(item, action);
+
+	// The keys of the menu bar's items, as accelerators of another
+	// element, which act as the items do.
+	protected static void MirrorKeys(UIElement element, MenuBar menuBar)
+	{
+		void Walk(IList<MenuFlyoutItemBase> items)
+		{
+			foreach (MenuFlyoutItemBase item in items)
+			{
+				if (item is MenuFlyoutSubItem sub)
+					Walk(sub.Items);
+				else if (item is MenuFlyoutItem menuItem && s_actions.TryGetValue(menuItem, out Action? action))
+				{
+					foreach (KeyboardAccelerator key in menuItem.KeyboardAccelerators)
+					{
+						var copy = new KeyboardAccelerator { Key = key.Key, Modifiers = key.Modifiers };
+						copy.Invoked += (_, e) =>
+						{
+							if (menuItem.IsEnabled)
+								action();
+							e.Handled = true;
+						};
+						element.KeyboardAccelerators.Add(copy);
+					}
+				}
+			}
+		}
+		foreach (MenuBarItem top in menuBar.Items)
+			Walk(top.Items);
+	}
+
 	// accessKey: the letter that chooses the item in its open menu
 	protected static MenuFlyoutItem Item(string text, Action action, VirtualKey key = VirtualKey.None,
 		VirtualKeyModifiers modifiers = VirtualKeyModifiers.None, string? accessKey = null)
@@ -639,6 +677,7 @@ internal abstract unsafe class DebuggerWindow
 		if (accessKey != null)
 			item.AccessKey = accessKey;
 		item.Click += (_, _) => action();
+		Remember(item, action);
 		if (key != VirtualKey.None)
 			item.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = key, Modifiers = modifiers });
 		return item;
@@ -650,12 +689,14 @@ internal abstract unsafe class DebuggerWindow
 		VirtualKeyModifiers modifiers = VirtualKeyModifiers.None)
 	{
 		var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = on, Tag = on };
-		item.Click += (_, _) =>
+		void Click()
 		{
 			bool state = !(bool)item.Tag;
 			SetToggle(item, state);
 			changed(state);
-		};
+		}
+		item.Click += (_, _) => Click();
+		Remember(item, Click);
 		if (key != VirtualKey.None)
 			item.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = key, Modifiers = modifiers });
 		return item;
@@ -820,12 +861,15 @@ internal sealed class BreakpointItems
 	{
 		Toggle = new MenuFlyoutItem { Text = "Toggle Breakpoint at Cursor" };
 		Toggle.Click += (_, _) => toggle();
+		DebuggerWindow.Remember(Toggle, toggle);
 		Toggle.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.F9 });
 		Enable = new MenuFlyoutItem { Text = "Disable Breakpoint at Cursor" };
 		Enable.Click += (_, _) => enable();
+		DebuggerWindow.Remember(Enable, enable);
 		Enable.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.F9, Modifiers = VirtualKeyModifiers.Shift });
 		RunToCursor = new MenuFlyoutItem { Text = "Run to Cursor" };
 		RunToCursor.Click += (_, _) => runToCursor();
+		DebuggerWindow.Remember(RunToCursor, runToCursor);
 		RunToCursor.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.F4 });
 	}
 
@@ -869,20 +913,40 @@ internal sealed class ConsoleWindow : DebuggerWindow
 	private readonly HistoryBox m_command;
 	private readonly Choice m_rightColumn;
 	private readonly BreakpointItems m_breakpoints;
-	private readonly ToggleMenuFlyoutItem m_processorDock;
-	private readonly ToggleMenuFlyoutItem m_dasmDock;
-	private readonly Action<bool> m_showProcessor;
-	private readonly Action<bool> m_showDasm;
-
-	// The docks' sizes, in effective pixels: the processor dock's width
-	// and the dasm dock's height, kept while a dock is hidden. The dasm
-	// dock takes three fifths of the height until the first layout fixes
-	// it; from then on the console takes any change in the window's size,
-	// as in the Qt debugger.
-	private double m_processorSize = 240;
-	private double m_dasmSize = double.NaN;
+	private readonly MenuBar m_menuBar;
+	private readonly Grid m_grid;
+	private readonly Dock m_processor = new("processor", vertical: false) { Size = 240 };
+	private readonly Dock m_dasm = new("dasm", vertical: true);
+	private bool m_closingDocks;
 	private const double GripSize = 4;
 	private const double MinimumSize = 50;
+
+	// A console dock: a title bar over its view, in the console or
+	// floating in a window of its own, as a QDockWidget in the Qt
+	// debugger. Its size is the processor dock's width or the dasm dock's
+	// height, in effective pixels, kept while it is hidden or floating. The
+	// dasm dock takes three fifths of the height until the first layout
+	// fixes it; from then on the console takes any change in the window's
+	// size, as in the Qt debugger. The floating window's size is in
+	// effective pixels, its place in screen pixels.
+	private sealed class Dock(string name, bool vertical)
+	{
+		public readonly string Name = name;
+		public readonly bool Vertical = vertical;
+		public FrameworkElement Frame = null!;
+		public ResizeGrip Grip = null!;
+		public ToggleMenuFlyoutItem Item = null!;
+		public Window? Float;
+		public Grid? FloatRoot;
+		public double Size = double.NaN;
+		public double FloatWidth = double.NaN;
+		public double FloatHeight = double.NaN;
+		public int? FloatX;
+		public int? FloatY;
+
+		public bool Shown => (bool)Item.Tag;
+		public bool Docked => Shown && Float == null;
+	}
 	private readonly List<MenuFlyoutSubItem> m_images = [];
 	private readonly List<MenuFlyoutItem> m_unmount = [];
 
@@ -921,30 +985,30 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 		// the processor dock at the left, at full height, the dasm dock above
 		// the console, each with a grip at its edge that resizes it
-		var grid = new Grid();
-		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(m_processorSize) });
+		var grid = m_grid = new Grid();
+		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(m_processor.Size) });
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GripSize) });
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(GripSize) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
 		grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-		var state = Framed(m_state);
-		Grid.SetRowSpan(state, 3);
-		grid.Children.Add(state);
-		var processorGrip = new ResizeGrip(vertical: false);
-		AutomationProperties.SetName(processorGrip, "processor size");
-		Grid.SetColumn(processorGrip, 1);
-		Grid.SetRowSpan(processorGrip, 3);
-		grid.Children.Add(processorGrip);
-		var disassembly = Framed(m_disassembly);
-		Grid.SetColumn(disassembly, 2);
-		grid.Children.Add(disassembly);
-		var dasmGrip = new ResizeGrip(vertical: true);
-		AutomationProperties.SetName(dasmGrip, "dasm size");
-		Grid.SetColumn(dasmGrip, 2);
-		Grid.SetRow(dasmGrip, 1);
-		grid.Children.Add(dasmGrip);
+		m_processor.Frame = DockFrame(m_processor, Framed(m_state));
+		Grid.SetRowSpan(m_processor.Frame, 3);
+		grid.Children.Add(m_processor.Frame);
+		m_processor.Grip = new ResizeGrip(vertical: false);
+		AutomationProperties.SetName(m_processor.Grip, "processor size");
+		Grid.SetColumn(m_processor.Grip, 1);
+		Grid.SetRowSpan(m_processor.Grip, 3);
+		grid.Children.Add(m_processor.Grip);
+		m_dasm.Frame = DockFrame(m_dasm, Framed(m_disassembly));
+		Grid.SetColumn(m_dasm.Frame, 2);
+		grid.Children.Add(m_dasm.Frame);
+		m_dasm.Grip = new ResizeGrip(vertical: true);
+		AutomationProperties.SetName(m_dasm.Grip, "dasm size");
+		Grid.SetColumn(m_dasm.Grip, 2);
+		Grid.SetRow(m_dasm.Grip, 1);
+		grid.Children.Add(m_dasm.Grip);
 		var console = Framed(m_console);
 		Grid.SetColumn(console, 2);
 		Grid.SetRow(console, 2);
@@ -954,49 +1018,39 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		grid.Children.Add(m_command.Box);
 
 		var docks = new MenuBarItem { Title = "Docks", AccessKey = "K" };
-		m_showProcessor = shown =>
+		docks.Items.Add(m_processor.Item = Toggle("processor", true, _ => Apply(m_processor)));
+		docks.Items.Add(m_dasm.Item = Toggle("dasm", true, _ => Apply(m_dasm)));
+		menuBar.Items.Add(docks);
+		m_menuBar = menuBar;
+
+		m_processor.Grip.Size0 = () => m_processor.Size;
+		m_dasm.Grip.Size0 = () => double.IsNaN(m_dasm.Size) ? grid.RowDefinitions[0].ActualHeight : m_dasm.Size;
+		foreach (Dock dock in Docks)
 		{
-			state.Visibility = processorGrip.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-			grid.ColumnDefinitions[0].Width = new GridLength(shown ? m_processorSize : 0);
-			grid.ColumnDefinitions[1].Width = new GridLength(shown ? GripSize : 0);
-		};
-		m_showDasm = shown =>
-		{
-			disassembly.Visibility = dasmGrip.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-			grid.RowDefinitions[0].Height = !shown ? new GridLength(0)
-				: double.IsNaN(m_dasmSize) ? new GridLength(3, GridUnitType.Star) : new GridLength(m_dasmSize);
-			grid.RowDefinitions[1].Height = new GridLength(shown ? GripSize : 0);
-		};
-		// A dock's size leaves the console at least MinimumSize, in a drag
-		// and when the window gets smaller, as GTK's panes do.
-		double MaxProcessor() => Math.Max(MinimumSize, grid.ActualWidth - GripSize - MinimumSize);
-		double MaxDasm() => Math.Max(MinimumSize, grid.ActualHeight - grid.RowDefinitions[3].ActualHeight - GripSize - MinimumSize);
-		processorGrip.Size0 = () => m_processorSize;
-		processorGrip.Moved = size =>
-		{
-			m_processorSize = Math.Clamp(size, MinimumSize, MaxProcessor());
-			m_showProcessor(true);
-		};
-		dasmGrip.Size0 = () => double.IsNaN(m_dasmSize) ? grid.RowDefinitions[0].ActualHeight : m_dasmSize;
-		dasmGrip.Moved = size =>
-		{
-			m_dasmSize = Math.Clamp(size, MinimumSize, MaxDasm());
-			m_showDasm(true);
-		};
+			Dock d = dock;
+			d.Grip.Moved = size =>
+			{
+				d.Size = Math.Clamp(size, MinimumSize, MaxSize(d));
+				Apply(d);
+			};
+		}
 		grid.SizeChanged += (_, _) =>
 		{
-			if (double.IsNaN(m_dasmSize) && disassembly.Visibility == Visibility.Visible && grid.RowDefinitions[0].ActualHeight > 0)
-				m_dasmSize = grid.RowDefinitions[0].ActualHeight;
-			if (m_processorSize > MaxProcessor())
-				m_processorSize = MaxProcessor();
-			if (m_dasmSize > MaxDasm())
-				m_dasmSize = MaxDasm();
-			m_showProcessor(state.Visibility == Visibility.Visible);
-			m_showDasm(disassembly.Visibility == Visibility.Visible);
+			if (double.IsNaN(m_dasm.Size) && m_dasm.Docked && grid.RowDefinitions[0].ActualHeight > 0)
+				m_dasm.Size = grid.RowDefinitions[0].ActualHeight;
+			foreach (Dock d in Docks)
+			{
+				if (d.Size > MaxSize(d))
+					d.Size = MaxSize(d);
+				Apply(d);
+			}
 		};
-		docks.Items.Add(m_processorDock = Toggle("processor", true, m_showProcessor));
-		docks.Items.Add(m_dasmDock = Toggle("dasm", true, m_showDasm));
-		menuBar.Items.Add(docks);
+		Window.Closed += (_, _) =>
+		{
+			m_closingDocks = true;
+			foreach (Dock d in Docks)
+				d.Float?.Close();
+		};
 
 		m_disassembly.Updated += UpdateBreakpointItems;
 		Build(grid, menuBar);
@@ -1015,17 +1069,37 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 	protected override void CloseWindow() => Engine.RequestExit();
 
-	// The docks shown, and their sizes in effective pixels, go in
-	// attributes of Pinesy's own, which the GTK debugger also uses, as the
-	// Qt debugger keeps its docks in its own "qtwindowstate".
+	// The docks go in attributes of Pinesy's own, which the GTK debugger
+	// also uses, as the Qt debugger keeps its docks in its own
+	// "qtwindowstate", each named "pinesy<dock>dock<what>", <dock>
+	// "processor" or "dasm":
+	//   (nothing)            1 shown, 0 hidden
+	//   size                 the docked size, in effective pixels
+	//   floating             1 floating in a window of its own, 0 docked
+	//   floatsize_x, _y      the floating window's size, in effective pixels
+	//   floatposition_x, _y  the floating window's place, in screen pixels
 	protected override void SaveDetails(XElement element)
 	{
 		element.Add(new XAttribute("rightbar", m_rightColumn.Value));
-		element.Add(new XAttribute("pinesyprocessordock", (bool)m_processorDock.Tag ? 1 : 0));
-		element.Add(new XAttribute("pinesydasmdock", (bool)m_dasmDock.Tag ? 1 : 0));
-		element.Add(new XAttribute("pinesyprocessordocksize", (int)Math.Round(m_processorSize)));
-		if (!double.IsNaN(m_dasmSize))
-			element.Add(new XAttribute("pinesydasmdocksize", (int)Math.Round(m_dasmSize)));
+		foreach (Dock d in Docks)
+		{
+			KeepFloat(d);
+			string name = "pinesy" + d.Name + "dock";
+			element.Add(new XAttribute(name, d.Shown ? 1 : 0));
+			if (!double.IsNaN(d.Size))
+				element.Add(new XAttribute(name + "size", (int)Math.Round(d.Size)));
+			element.Add(new XAttribute(name + "floating", d.Float != null ? 1 : 0));
+			if (!double.IsNaN(d.FloatWidth) && !double.IsNaN(d.FloatHeight))
+			{
+				element.Add(new XAttribute(name + "floatsize_x", (int)Math.Round(d.FloatWidth)));
+				element.Add(new XAttribute(name + "floatsize_y", (int)Math.Round(d.FloatHeight)));
+			}
+			if (d.FloatX is int x && d.FloatY is int y)
+			{
+				element.Add(new XAttribute(name + "floatposition_x", x));
+				element.Add(new XAttribute(name + "floatposition_y", y));
+			}
+		}
 	}
 
 	protected override void SaveHistory(XElement element) => m_command.History.Save(element);
@@ -1035,24 +1109,209 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		int? column = Number(element, "rightbar");
 		if (BreakpointItems.IsRightColumn(column))
 			m_rightColumn.Choose(column!.Value);
-		if (Number(element, "pinesyprocessordocksize") is int processorSize && processorSize > 0)
-			m_processorSize = processorSize;
-		if (Number(element, "pinesydasmdocksize") is int dasmSize && dasmSize > 0)
-			m_dasmSize = dasmSize;
-		m_showProcessor((bool)m_processorDock.Tag);
-		m_showDasm((bool)m_dasmDock.Tag);
-		RestoreDock(element, "pinesyprocessordock", m_processorDock, m_showProcessor);
-		RestoreDock(element, "pinesydasmdock", m_dasmDock, m_showDasm);
+		foreach (Dock d in Docks)
+		{
+			string name = "pinesy" + d.Name + "dock";
+			if (Number(element, name) is int shown)
+				SetToggle(d.Item, shown != 0);
+			if (Number(element, name + "size") is int size && size > 0)
+				d.Size = size;
+			if (Number(element, name + "floatsize_x") is int width && Number(element, name + "floatsize_y") is int height
+					&& width > 0 && height > 0)
+			{
+				d.FloatWidth = width;
+				d.FloatHeight = height;
+			}
+			if (Number(element, name + "floatposition_x") is int x && Number(element, name + "floatposition_y") is int y)
+			{
+				d.FloatX = x;
+				d.FloatY = y;
+			}
+			if (Number(element, name + "floating") is int floating)
+				SetFloating(d, floating != 0);
+			Apply(d);
+		}
 		m_command.History.Restore(element);
 	}
 
-	private static void RestoreDock(XElement element, string name, ToggleMenuFlyoutItem item, Action<bool> show)
+	private Dock[] Docks => [m_processor, m_dasm];
+
+	// A dock's size leaves the console at least MinimumSize, in a drag and
+	// when the window gets smaller, as GTK's panes do.
+	private double MaxSize(Dock d) => d.Vertical
+		? Math.Max(MinimumSize, m_grid.ActualHeight - m_grid.RowDefinitions[3].ActualHeight - GripSize - MinimumSize)
+		: Math.Max(MinimumSize, m_grid.ActualWidth - GripSize - MinimumSize);
+
+	// The dock as it is: in the console at its size, floating in its
+	// window, which shows with the console, or hidden.
+	private void Apply(Dock d)
 	{
-		if (Number(element, name) is int shown)
+		bool docked = d.Docked;
+		d.Frame.Visibility = docked || d.Float != null ? Visibility.Visible : Visibility.Collapsed;
+		d.Grip.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
+		var size = !docked ? new GridLength(0) : double.IsNaN(d.Size) ? new GridLength(3, GridUnitType.Star) : new GridLength(d.Size);
+		var grip = new GridLength(docked ? GripSize : 0);
+		if (d.Vertical)
 		{
-			SetToggle(item, shown != 0);
-			show(shown != 0);
+			m_grid.RowDefinitions[0].Height = size;
+			m_grid.RowDefinitions[1].Height = grip;
 		}
+		else
+		{
+			m_grid.ColumnDefinitions[0].Width = size;
+			m_grid.ColumnDefinitions[1].Width = grip;
+		}
+		if (d.Float != null)
+		{
+			if (d.Shown && Window.AppWindow.IsVisible)
+				d.Float.AppWindow.Show(false);
+			else
+				d.Float.AppWindow.Hide();
+		}
+	}
+
+	// The dock's frame: a title bar with its name, a Float button and a
+	// Close button, over the view. A double click on the title bar floats
+	// the dock or docks it again, as on a QDockWidget's title bar.
+	private Grid DockFrame(Dock d, FrameworkElement view)
+	{
+		var bar = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Margin = new Thickness(4, 2, 4, 0) };
+		bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+		bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		bar.Children.Add(new TextBlock { Text = d.Name, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) });
+		void BarButton(string glyph, string name, int column, Action action)
+		{
+			var button = new Button
+			{
+				Content = new FontIcon { Glyph = glyph, FontSize = 10 },
+				Padding = new Thickness(6, 4, 6, 4),
+				Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+				BorderThickness = new Thickness(0),
+				IsTabStop = false,
+			};
+			AutomationProperties.SetName(button, name);
+			ToolTipService.SetToolTip(button, name);
+			button.Click += (_, _) => action();
+			Grid.SetColumn(button, column);
+			bar.Children.Add(button);
+		}
+		BarButton("\uE8A7", "Float", 1, () => SetFloating(d, d.Float == null));
+		BarButton("\uE8BB", "Close", 2, () =>
+		{
+			SetToggle(d.Item, false);
+			Apply(d);
+		});
+		bar.DoubleTapped += (_, e) =>
+		{
+			for (var o = e.OriginalSource as DependencyObject; o != null && o != bar; o = VisualTreeHelper.GetParent(o))
+			{
+				if (o is Button)
+					return;
+			}
+			SetFloating(d, d.Float == null);
+			e.Handled = true;
+		};
+
+		var frame = new Grid();
+		frame.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+		frame.Children.Add(bar);
+		Grid.SetRow(view, 1);
+		frame.Children.Add(view);
+		return frame;
+	}
+
+	private static double Scale(Window window) =>
+		Win32.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(window)) / 96.0;
+
+	// Floats the dock in a window of its own, named as the dock and owned by
+	// the console, with the console's keys; or docks it again at its docked
+	// size. Closing the floating window hides the dock.
+	private void SetFloating(Dock d, bool floating)
+	{
+		if (floating == (d.Float != null))
+			return;
+		if (floating)
+		{
+			if (double.IsNaN(d.FloatWidth) || double.IsNaN(d.FloatHeight))
+			{
+				d.FloatWidth = Math.Max(d.Frame.ActualWidth, 200);
+				d.FloatHeight = Math.Max(d.Frame.ActualHeight, 200);
+			}
+			m_grid.Children.Remove(d.Frame);
+			var root = d.FloatRoot = new Grid();
+			MirrorKeys(root, m_menuBar);
+			root.Children.Add(d.Frame);
+			var window = d.Float = new Window { Title = d.Name, Content = root };
+			window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
+			Win32.SetWindowLongPtrW(WinRT.Interop.WindowNative.GetWindowHandle(window), Win32.GWLP_HWNDPARENT,
+				WinRT.Interop.WindowNative.GetWindowHandle(Window));
+
+			// the saved place, or 100 pixels right of and below the console,
+			// inside the work area of its screen
+			double scale = Scale(Window);
+			int width = (int)Math.Round(d.FloatWidth * scale), height = (int)Math.Round(d.FloatHeight * scale);
+			window.AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(width, height));
+			Windows.Graphics.SizeInt32 outer = window.AppWindow.Size;
+			Windows.Graphics.PointInt32 console = Window.AppWindow.Position;
+			int x = d.FloatX ?? console.X + (int)Math.Round(100 * scale);
+			int y = d.FloatY ?? console.Y + (int)Math.Round(100 * scale);
+			var place = new Windows.Graphics.RectInt32(x, y, outer.Width, outer.Height);
+			Windows.Graphics.RectInt32 work = DisplayArea.GetFromRect(place, DisplayAreaFallback.Nearest).WorkArea;
+			x = Math.Clamp(x, work.X, Math.Max(work.X, work.X + work.Width - outer.Width));
+			y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - outer.Height));
+			window.AppWindow.Move(new Windows.Graphics.PointInt32(x, y));
+			window.AppWindow.Closing += (_, e) =>
+			{
+				if (m_closingDocks)
+					return;
+				e.Cancel = true;
+				SetToggle(d.Item, false);
+				Apply(d);
+			};
+		}
+		else
+		{
+			KeepFloat(d);
+			d.FloatRoot!.Children.Remove(d.Frame);
+			Window window = d.Float!;
+			d.Float = null;
+			d.FloatRoot = null;
+			m_closingDocks = true;
+			window.Close();
+			m_closingDocks = false;
+			m_grid.Children.Add(d.Frame);
+		}
+		Apply(d);
+	}
+
+	// The floating window's size and place, as they are now.
+	private static void KeepFloat(Dock d)
+	{
+		if (d.Float == null)
+			return;
+		double scale = Scale(d.Float);
+		d.FloatWidth = d.Float.AppWindow.ClientSize.Width / scale;
+		d.FloatHeight = d.Float.AppWindow.ClientSize.Height / scale;
+		d.FloatX = d.Float.AppWindow.Position.X;
+		d.FloatY = d.Float.AppWindow.Position.Y;
+	}
+
+	// The floating docks hide and show with the console, as a floating
+	// QDockWidget does with its main window.
+	public override void Hide()
+	{
+		base.Hide();
+		foreach (Dock d in Docks)
+			Apply(d);
+	}
+
+	public override void Show()
+	{
+		base.Show();
+		foreach (Dock d in Docks)
+			Apply(d);
 	}
 
 	public override void Stopped()

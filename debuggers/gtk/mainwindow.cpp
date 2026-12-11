@@ -11,20 +11,29 @@
 
 #include "util/xmlfile.h"
 
+#include <algorithm>
+
 
 namespace osd::debugger::gtk {
 
 namespace {
 
-// The docks shown, and their sizes, go in attributes of Pinesy's own,
-// which the Windows app also uses, as the Qt debugger keeps its docks in
-// "qtwindowstate". A size is the processor dock's width or the dasm
-// dock's height, in logical pixels: the Windows app's effective pixels,
-// the same at every display scale.
-char const ATTR_PROCESSOR_DOCK[] = "pinesyprocessordock";
-char const ATTR_DASM_DOCK[] = "pinesydasmdock";
-char const ATTR_PROCESSOR_DOCK_SIZE[] = "pinesyprocessordocksize";
-char const ATTR_DASM_DOCK_SIZE[] = "pinesydasmdocksize";
+// The docks go in attributes of Pinesy's own, which the Windows app also
+// uses, as the Qt debugger keeps its docks in "qtwindowstate", each named
+// "pinesy<dock>dock<what>", <dock> "processor" or "dasm":
+//   (nothing)          1 shown, 0 hidden
+//   size               the docked size: the processor dock's width or the
+//                      dasm dock's height
+//   floating           1 floating in a window of its own, 0 docked
+//   floatsize_x, _y    the floating window's size
+//   floatposition_x, _y  the floating window's place on the screen, which
+//                      the Windows app saves; GTK cannot read or set it
+// Sizes are logical pixels: the Windows app's effective pixels, the same
+// at every display scale.
+std::string dock_attribute(char const *dock, char const *what)
+{
+	return std::string("pinesy") + dock + "dock" + what;
+}
 
 struct mount_request
 {
@@ -40,6 +49,8 @@ main_window::main_window(debugger_gtk &debugger, window_gtk *parent) :
 	m_input_edit(),
 	m_state_split(gtk_paned_new(GTK_ORIENTATION_HORIZONTAL)),
 	m_dasm_split(gtk_paned_new(GTK_ORIENTATION_VERTICAL)),
+	m_processor_dock{ this, "processor", GTK_PANED(m_state_split), nullptr, nullptr, nullptr, 200, 0, 0 },
+	m_dasm_dock{ this, "dasm", GTK_PANED(m_dasm_split), nullptr, nullptr, nullptr, 200, 0, 0 },
 	m_images_menu(nullptr),
 	m_dialog_cancel(g_cancellable_new()),
 	m_alive(std::make_shared<main_window *>(this)),
@@ -122,7 +133,8 @@ main_window::main_window(debugger_gtk &debugger, window_gtk *parent) :
 	m_processor_dock_act = add_toggle_action(
 			"dock-processor",
 			true,
-			[this] (bool visible) { gtk_widget_set_visible(m_proc_view->widget(), visible ? TRUE : FALSE); });
+			[this] (bool visible) { show_dock(m_processor_dock, visible); });
+	m_processor_dock.shown_act = m_processor_dock_act;
 	append_item(dock_menu, "processor", "dock-processor");
 
 	// The disassembly pane
@@ -137,17 +149,18 @@ main_window::main_window(debugger_gtk &debugger, window_gtk *parent) :
 	m_dasm_dock_act = add_toggle_action(
 			"dock-dasm",
 			true,
-			[this] (bool visible) { gtk_widget_set_visible(m_dasm_view->widget(), visible ? TRUE : FALSE); });
+			[this] (bool visible) { show_dock(m_dasm_dock, visible); });
+	m_dasm_dock.shown_act = m_dasm_dock_act;
 	append_item(dock_menu, "dasm", "dock-dasm");
 
-	gtk_paned_set_start_child(GTK_PANED(m_dasm_split), m_dasm_view->widget());
+	gtk_paned_set_start_child(GTK_PANED(m_dasm_split), make_dock(m_dasm_dock, m_dasm_view->widget()));
 	gtk_paned_set_end_child(GTK_PANED(m_dasm_split), console_frame);
 	gtk_paned_set_resize_start_child(GTK_PANED(m_dasm_split), FALSE);
 	gtk_paned_set_shrink_start_child(GTK_PANED(m_dasm_split), FALSE);
 	gtk_paned_set_shrink_end_child(GTK_PANED(m_dasm_split), FALSE);
 	gtk_paned_set_position(GTK_PANED(m_dasm_split), 200);
 
-	gtk_paned_set_start_child(GTK_PANED(m_state_split), m_proc_view->widget());
+	gtk_paned_set_start_child(GTK_PANED(m_state_split), make_dock(m_processor_dock, m_proc_view->widget()));
 	gtk_paned_set_end_child(GTK_PANED(m_state_split), m_dasm_split);
 	gtk_paned_set_resize_start_child(GTK_PANED(m_state_split), FALSE);
 	gtk_paned_set_shrink_start_child(GTK_PANED(m_state_split), FALSE);
@@ -156,6 +169,11 @@ main_window::main_window(debugger_gtk &debugger, window_gtk *parent) :
 
 	set_content(m_state_split);
 	gtk_window_set_focus(window(), m_input_edit.widget());
+
+	// floating docks show and hide with the console, as a floating
+	// QDockWidget does with its main window
+	g_signal_connect_swapped(window(), "show", G_CALLBACK(+[] (main_window *self) { self->sync_float_windows(); }), this);
+	g_signal_connect_swapped(window(), "hide", G_CALLBACK(+[] (main_window *self) { self->sync_float_windows(); }), this);
 }
 
 
@@ -167,6 +185,17 @@ main_window::~main_window()
 
 	for (GMenu *const menu : m_image_menus)
 		g_object_unref(menu);
+
+	g_signal_handlers_disconnect_by_data(window(), this);
+	for (dock *const d : { &m_processor_dock, &m_dasm_dock })
+	{
+		if (d->float_window)
+		{
+			g_signal_handlers_disconnect_by_data(d->float_window, d);
+			gtk_window_destroy(d->float_window);
+		}
+		g_object_unref(d->frame);
+	}
 
 	m_dasm_view.reset();
 	m_proc_view.reset();
@@ -198,15 +227,8 @@ void main_window::restore_configuration(util::xml::data_node const &node)
 	if ((DASM_RIGHTCOL_RAW == rightbar) || (DASM_RIGHTCOL_ENCRYPTED == rightbar) || (DASM_RIGHTCOL_COMMENTS == rightbar))
 		trigger_radio(m_right_bar_group, rightbar);
 
-	set_toggle_checked(m_processor_dock_act, node.get_attribute_int(ATTR_PROCESSOR_DOCK, toggle_state(m_processor_dock_act) ? 1 : 0) != 0);
-	set_toggle_checked(m_dasm_dock_act, node.get_attribute_int(ATTR_DASM_DOCK, toggle_state(m_dasm_dock_act) ? 1 : 0) != 0);
-
-	auto const processor_size = node.get_attribute_int(ATTR_PROCESSOR_DOCK_SIZE, 0);
-	if (processor_size > 0)
-		gtk_paned_set_position(GTK_PANED(m_state_split), processor_size);
-	auto const dasm_size = node.get_attribute_int(ATTR_DASM_DOCK_SIZE, 0);
-	if (dasm_size > 0)
-		gtk_paned_set_position(GTK_PANED(m_dasm_split), dasm_size);
+	restore_dock(m_processor_dock, node);
+	restore_dock(m_dasm_dock, node);
 
 	m_dasm_view->restore_configuration_from_node(node);
 	m_input_history.restore_configuration_from_node(node);
@@ -221,13 +243,163 @@ void main_window::save_configuration_to_node(util::xml::data_node &node)
 
 	debug_view_disasm &dasmview = *m_dasm_view->view<debug_view_disasm>();
 	node.set_attribute_int(ATTR_WINDOW_DISASSEMBLY_RIGHT_COLUMN, dasmview.right_column());
-	node.set_attribute_int(ATTR_PROCESSOR_DOCK, toggle_state(m_processor_dock_act) ? 1 : 0);
-	node.set_attribute_int(ATTR_DASM_DOCK, toggle_state(m_dasm_dock_act) ? 1 : 0);
-	node.set_attribute_int(ATTR_PROCESSOR_DOCK_SIZE, gtk_paned_get_position(GTK_PANED(m_state_split)));
-	node.set_attribute_int(ATTR_DASM_DOCK_SIZE, gtk_paned_get_position(GTK_PANED(m_dasm_split)));
+	save_dock(m_processor_dock, node);
+	save_dock(m_dasm_dock, node);
 
 	m_dasm_view->save_configuration_to_node(node);
 	m_input_history.save_configuration_to_node(node);
+}
+
+
+// The dock's frame: a title bar with its name, a float button and a close
+// button, over the view. A double click on the title bar floats the dock
+// or docks it again, as on a QDockWidget's title bar.
+GtkWidget *main_window::make_dock(dock &d, GtkWidget *view)
+{
+	GtkWidget *const title = gtk_label_new(d.name);
+	gtk_label_set_xalign(GTK_LABEL(title), 0.0F);
+	gtk_widget_set_hexpand(title, TRUE);
+	gtk_widget_set_margin_start(title, 6);
+
+	GtkWidget *const float_button = gtk_button_new_from_icon_name("window-restore-symbolic");
+	gtk_button_set_has_frame(GTK_BUTTON(float_button), FALSE);
+	gtk_widget_set_focusable(float_button, FALSE);
+	gtk_widget_set_tooltip_text(float_button, "Float");
+	gtk_accessible_update_property(GTK_ACCESSIBLE(float_button), GTK_ACCESSIBLE_PROPERTY_LABEL, "Float", -1);
+	g_signal_connect_swapped(float_button, "clicked", G_CALLBACK(+[] (dock *d) { d->owner->set_floating(*d, !d->float_window); }), &d);
+
+	GtkWidget *const close_button = gtk_button_new_from_icon_name("window-close-symbolic");
+	gtk_button_set_has_frame(GTK_BUTTON(close_button), FALSE);
+	gtk_widget_set_focusable(close_button, FALSE);
+	gtk_widget_set_tooltip_text(close_button, "Close");
+	gtk_accessible_update_property(GTK_ACCESSIBLE(close_button), GTK_ACCESSIBLE_PROPERTY_LABEL, "Close", -1);
+	g_signal_connect_swapped(close_button, "clicked", G_CALLBACK(+[] (dock *d) { set_toggle_checked(d->shown_act, false); }), &d);
+
+	GtkWidget *const bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_box_append(GTK_BOX(bar), title);
+	gtk_box_append(GTK_BOX(bar), float_button);
+	gtk_box_append(GTK_BOX(bar), close_button);
+	GtkGesture *const click = gtk_gesture_click_new();
+	g_signal_connect(click, "pressed", G_CALLBACK(+[] (GtkGestureClick *, int presses, double, double, dock *d)
+			{
+				if (2 == presses)
+					d->owner->set_floating(*d, !d->float_window);
+			}), &d);
+	gtk_widget_add_controller(bar, GTK_EVENT_CONTROLLER(click));
+
+	d.frame = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	g_object_ref_sink(d.frame);
+	gtk_box_append(GTK_BOX(d.frame), bar);
+	gtk_widget_set_vexpand(view, TRUE);
+	gtk_box_append(GTK_BOX(d.frame), view);
+	return d.frame;
+}
+
+
+// Floats the dock in a window of its own, named as the dock, or docks it
+// again at its docked size. Closing the floating window hides the dock.
+void main_window::set_floating(dock &d, bool floating)
+{
+	if (floating == bool(d.float_window))
+		return;
+
+	if (floating)
+	{
+		d.docked_size = gtk_paned_get_position(d.paned);
+		int width = d.float_width, height = d.float_height;
+		if (0 >= width || 0 >= height)
+		{
+			width = std::max(gtk_widget_get_width(d.frame), 200);
+			height = std::max(gtk_widget_get_height(d.frame), 200);
+		}
+		gtk_paned_set_start_child(d.paned, nullptr);
+
+		d.float_window = GTK_WINDOW(gtk_window_new());
+		gtk_window_set_title(d.float_window, d.name);
+		gtk_window_set_transient_for(d.float_window, window());
+		gtk_window_set_default_size(d.float_window, width, height);
+		gtk_window_set_child(d.float_window, d.frame);
+		attach_shortcuts(d.float_window);
+		g_signal_connect_swapped(d.float_window, "close-request", G_CALLBACK(+[] (dock *d) -> gboolean
+				{
+					set_toggle_checked(d->shown_act, false);
+					return TRUE;
+				}), &d);
+	}
+	else
+	{
+		gtk_window_get_default_size(d.float_window, &d.float_width, &d.float_height);
+		g_signal_handlers_disconnect_by_data(d.float_window, &d);
+		gtk_window_set_child(d.float_window, nullptr);
+		gtk_window_destroy(d.float_window);
+		d.float_window = nullptr;
+
+		gtk_paned_set_start_child(d.paned, d.frame);
+		gtk_paned_set_position(d.paned, d.docked_size);
+	}
+	gtk_widget_set_visible(d.frame, toggle_state(d.shown_act) ? TRUE : FALSE);
+	sync_float_windows();
+}
+
+
+void main_window::show_dock(dock &d, bool shown)
+{
+	gtk_widget_set_visible(d.frame, shown ? TRUE : FALSE);
+	sync_float_windows();
+}
+
+
+void main_window::sync_float_windows()
+{
+	bool const console = gtk_widget_get_visible(GTK_WIDGET(window()));
+	for (dock *const d : { &m_processor_dock, &m_dasm_dock })
+	{
+		if (d->float_window)
+			gtk_widget_set_visible(GTK_WIDGET(d->float_window), (console && toggle_state(d->shown_act)) ? TRUE : FALSE);
+	}
+}
+
+
+void main_window::restore_dock(dock &d, util::xml::data_node const &node)
+{
+	set_toggle_checked(d.shown_act, node.get_attribute_int(dock_attribute(d.name, "").c_str(), toggle_state(d.shown_act) ? 1 : 0) != 0);
+
+	int const size = node.get_attribute_int(dock_attribute(d.name, "size").c_str(), 0);
+	if (size > 0)
+	{
+		d.docked_size = size;
+		if (!d.float_window)
+			gtk_paned_set_position(d.paned, size);
+	}
+
+	int const width = node.get_attribute_int(dock_attribute(d.name, "floatsize_x").c_str(), 0);
+	int const height = node.get_attribute_int(dock_attribute(d.name, "floatsize_y").c_str(), 0);
+	if ((width > 0) && (height > 0))
+	{
+		d.float_width = width;
+		d.float_height = height;
+		if (d.float_window)
+			gtk_window_set_default_size(d.float_window, width, height);
+	}
+
+	set_floating(d, node.get_attribute_int(dock_attribute(d.name, "floating").c_str(), d.float_window ? 1 : 0) != 0);
+}
+
+
+void main_window::save_dock(dock const &d, util::xml::data_node &node) const
+{
+	int width = d.float_width, height = d.float_height;
+	if (d.float_window)
+		gtk_window_get_default_size(d.float_window, &width, &height);
+
+	node.set_attribute_int(dock_attribute(d.name, "").c_str(), toggle_state(d.shown_act) ? 1 : 0);
+	node.set_attribute_int(dock_attribute(d.name, "size").c_str(), d.float_window ? d.docked_size : gtk_paned_get_position(d.paned));
+	node.set_attribute_int(dock_attribute(d.name, "floating").c_str(), d.float_window ? 1 : 0);
+	if ((width > 0) && (height > 0))
+	{
+		node.set_attribute_int(dock_attribute(d.name, "floatsize_x").c_str(), width);
+		node.set_attribute_int(dock_attribute(d.name, "floatsize_y").c_str(), height);
+	}
 }
 
 

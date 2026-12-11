@@ -40,7 +40,29 @@ protected:
 	virtual void debug_act_close() override;
 
 private:
+	// A console dock: a title bar over its view, in the console's paned or
+	// floating in a window of its own, as a QDockWidget in the Qt debugger
+	struct dock
+	{
+		main_window *owner;
+		char const *name;
+		GtkPaned *paned;
+		GtkWidget *frame;
+		GSimpleAction *shown_act;
+		GtkWindow *float_window;
+		int docked_size;
+		int float_width;
+		int float_height;
+	};
+
 	static void on_mount_ready(GObject *source, GAsyncResult *result, gpointer user_data);
+
+	GtkWidget *make_dock(dock &d, GtkWidget *view);
+	void set_floating(dock &d, bool floating);
+	void show_dock(dock &d, bool shown);
+	void sync_float_windows();
+	void restore_dock(dock &d, util::xml::data_node const &node);
+	void save_dock(dock const &d, util::xml::data_node &node) const;
 
 	// the keys the Qt debugger handles in its event filter
 	bool input_key(guint keyval);
@@ -80,6 +102,8 @@ private:
 	GSimpleAction *m_right_bar_group;
 	GSimpleAction *m_processor_dock_act;
 	GSimpleAction *m_dasm_dock_act;
+	dock m_processor_dock;
+	dock m_dasm_dock;
 	std::string m_breakpoint_toggle_text;
 	std::string m_breakpoint_enable_text;
 

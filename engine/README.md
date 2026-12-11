@@ -45,7 +45,19 @@ The macOS engine has MAME's Cocoa debugger. On Linux, a build without debugger w
 
 On Windows the host app draws the debugger's windows: `osd/debughost.cpp` is the debugger module `windows`, in the place of MAME's Win32 debugger, which needs the Windows OSD's build. It hands each stop to the host, and `include/pinesy.h` gives the host MAME's debug views and the debugger's commands through C calls, so the debugger can be drawn by a host in any language. It keeps the host's window layout in MAME's debugger configuration, as XML text that the host writes and reads.
 
-The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. MAME's Qt debugger, which the KDE app uses, is the reference: the GTK debugger and the Windows app's debugger follow its menus, options, keys and saved configuration. The Qt debugger saves its console's docks, which are shown and their sizes, as Qt's own window state, `qtwindowstate`. The GTK debugger and the Windows app save them as attributes of Pinesy's own, so a configuration means the same to both: `pinesyprocessordock` and `pinesydasmdock` (1 shown, 0 hidden), and `pinesyprocessordocksize` and `pinesydasmdocksize` (the processor dock's width and the dasm dock's height). A size is in GTK's logical pixels and WinUI's effective pixels, which are the same unit: neither changes with the display's scale, so a size means the same on any screen. A hidden dock keeps its size. In both apps a dock keeps its size when the window changes size, and gives way only where the console would otherwise have no room.
+The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. MAME's Qt debugger, which the KDE app uses, is the reference: the GTK debugger and the Windows app's debugger follow its menus, options, keys and saved configuration. Both also have Break (Ctrl+Break) in the Debug menu, which stops the running machine in the debugger; the Qt debugger has no such item.
+
+The console's docks, the processor dock and the dasm dock, are as in the Qt debugger: each has a title bar with its name, a Float button and a Close button. Float, or a double click on the title bar, moves the dock into a window of its own, named as the dock, and back. Close, or closing the floating window, hides the dock, and the Docks menu shows it again where it was. A floating dock's window shows and hides with the console and takes the console's keys. The Qt debugger saves its docks as Qt's own window state, `qtwindowstate`. The GTK debugger and the Windows app save them as attributes of Pinesy's own, so a configuration means the same to both. Each is `pinesy<dock>dock<what>`, `<dock>` being `processor` or `dasm`:
+
+| `<what>` | Value |
+|---|---|
+| (nothing) | 1 shown, 0 hidden |
+| `size` | the docked size: the processor dock's width, the dasm dock's height |
+| `floating` | 1 floating, 0 docked |
+| `floatsize_x`, `floatsize_y` | the floating window's size |
+| `floatposition_x`, `floatposition_y` | the floating window's place on the screen, in screen pixels as MAME's `position_x` and `position_y`; the Windows app saves and restores it, and GTK, which cannot read or set a window's place, ignores it |
+
+Sizes are in GTK's logical pixels and WinUI's effective pixels, which are the same unit: neither changes with the display's scale, so a size means the same on any screen. A dock keeps its docked size while it is hidden or floating. A docked dock keeps its size when the window changes size, and gives way only where the console would otherwise have no room.
 
 ## Machine descriptions
 

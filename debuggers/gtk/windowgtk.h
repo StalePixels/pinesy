@@ -79,6 +79,7 @@ protected:
 	void debug_act_step_into();
 	void debug_act_step_over();
 	void debug_act_step_out();
+	void debug_act_break();
 	void debug_act_soft_reset();
 	void debug_act_hard_reset();
 	virtual void debug_act_close();
@@ -92,6 +93,7 @@ protected:
 	GtkWindow *window() const { return m_window; }
 	void set_title(char const *title);
 	void set_content(GtkWidget *content);
+	void attach_shortcuts(GtkWindow *other);
 
 	// menus and actions; action names are used as "dbg.<name>"
 	GMenu *add_menu(char const *label);

@@ -107,6 +107,7 @@ internal static unsafe partial class Win32
 	public const ushort MOUSE_MOVE_ABSOLUTE = 0x01;
 	public const int GA_ROOT = 2;
 	public const int VK_F4 = 0x73;
+	public const int GWLP_HWNDPARENT = -8;
 
 	[LibraryImport("user32.dll")]
 	[return: MarshalAs(UnmanagedType.Bool)]
@@ -128,6 +129,9 @@ internal static unsafe partial class Win32
 
 	[LibraryImport("user32.dll")]
 	public static partial nint GetAncestor(nint hwnd, int flags);
+
+	[LibraryImport("user32.dll")]
+	public static partial nint SetWindowLongPtrW(nint hwnd, int index, nint value);
 
 	[LibraryImport("user32.dll")]
 	public static partial nint GetForegroundWindow();

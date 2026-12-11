@@ -106,6 +106,7 @@ window_gtk::window_gtk(debugger_gtk &debugger, window_gtk *parent) :
 	add_action("step-into", [this] () { debug_act_step_into(); });
 	add_action("step-over", [this] () { debug_act_step_over(); });
 	add_action("step-out", [this] () { debug_act_step_out(); });
+	add_action("break", [this] () { debug_act_break(); });
 	add_action("soft-reset", [this] () { debug_act_soft_reset(); });
 	add_action("hard-reset", [this] () { debug_act_hard_reset(); });
 	add_action("close", [this] () { debug_act_close(); });
@@ -136,6 +137,7 @@ window_gtk::window_gtk(debugger_gtk &debugger, window_gtk *parent) :
 	append_item(section_step, "Step Into", "step-into", "F11");
 	append_item(section_step, "Step Over", "step-over", "F10");
 	append_item(section_step, "Step Out", "step-out", "<Shift>F11");
+	append_item(section_step, "Break", "break", "<Control>Break");
 	g_menu_append_section(debug_menu, nullptr, G_MENU_MODEL(section_step));
 	g_object_unref(section_step);
 
@@ -187,6 +189,20 @@ void window_gtk::present()
 void window_gtk::set_title(char const *title)
 {
 	gtk_window_set_title(m_window, title);
+}
+
+
+// Another window of this one, such as a floating dock, gets its actions
+// and keys
+void window_gtk::attach_shortcuts(GtkWindow *other)
+{
+	gtk_widget_insert_action_group(GTK_WIDGET(other), "dbg", G_ACTION_GROUP(m_actions));
+	GtkShortcutController *const shortcuts = GTK_SHORTCUT_CONTROLLER(gtk_shortcut_controller_new());
+	gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(shortcuts), GTK_PHASE_CAPTURE);
+	GListModel *const model = G_LIST_MODEL(m_shortcuts);
+	for (guint i = 0; g_list_model_get_n_items(model) > i; ++i)
+		gtk_shortcut_controller_add_shortcut(shortcuts, GTK_SHORTCUT(g_list_model_get_item(model, i)));
+	gtk_widget_add_controller(GTK_WIDGET(other), GTK_EVENT_CONTROLLER(shortcuts));
 }
 
 
@@ -445,6 +461,13 @@ void window_gtk::debug_act_step_into()
 void window_gtk::debug_act_step_over()
 {
 	m_machine.debugger().console().get_visible_cpu()->debug()->single_step_over();
+}
+
+// Stops the running machine in the debugger, as Break in Debugger (~) does
+// in the machine's window
+void window_gtk::debug_act_break()
+{
+	m_machine.debugger().debug_break();
 }
 
 void window_gtk::debug_act_step_out()
