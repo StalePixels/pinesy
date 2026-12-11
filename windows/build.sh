@@ -51,7 +51,7 @@ missing=()
 dotnet=$(command -v dotnet || true)
 [ -n "$dotnet" ] || { [ -x /c/dotnet/dotnet.exe ] && dotnet=/c/dotnet/dotnet.exe; }
 if [ -z "$dotnet" ] || ! "$dotnet" --list-sdks 2>/dev/null | grep -q "^$dotnet_major\."; then
-	missing+=(".NET SDK $dotnet_major (https://dotnet.microsoft.com/download, or ci/laminar/host/windows-setup.ps1 in the meta repo)")
+	missing+=(".NET SDK $dotnet_major (https://dotnet.microsoft.com/download)")
 fi
 command -v gcc >/dev/null || missing+=("gcc: pacman -S mingw-w64-ucrt-x86_64-gcc")
 command -v objdump >/dev/null && command -v strip >/dev/null || missing+=("objdump and strip: pacman -S mingw-w64-ucrt-x86_64-binutils")
