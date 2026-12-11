@@ -308,19 +308,32 @@ internal sealed unsafe class MachineWindow
 			return;
 		double scale = ScaleFactor;
 		RectInt32 work = DisplayArea.GetFromWindowId(m_appWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-		SizeInt32 outer = m_appWindow.Size;
-		SizeInt32 client = m_appWindow.ClientSize;
-		int frameX = outer.Width - client.Width;
-		int frameY = outer.Height - client.Height;
+		(int frameX, int frameY) = Chrome();
 		double titleBar = m_titleBar.ActualHeight;
 		int usableWidth = (int)Math.Floor((work.Width - frameX) / scale);
 		int usableHeight = (int)Math.Floor((work.Height - frameY) / scale - titleBar);
 		if (CoreApi.pinesy_core_window_size(m_aspectWidth, m_aspectHeight, m_windowSize, scale, usableWidth, usableHeight,
 			out int width, out int height) < 0)
 			return;
-		m_appWindow.ResizeClient(new SizeInt32((int)Math.Round(width * scale), (int)Math.Round((height + titleBar) * scale)));
+		m_appWindow.Resize(new SizeInt32((int)Math.Round(width * scale) + frameX, (int)Math.Round((height + titleBar) * scale) + frameY));
 		if (!m_sized)
 			Center();
+	}
+
+	// What the window has around its content, in device pixels. The
+	// content is the child window the XAML content is in, which Windows
+	// resizes with the window: the title bar is extended into the client
+	// area, which AppWindow's client size leaves out, and Windows keeps a
+	// border of its own at the top of the client area.
+	private (int Width, int Height) Chrome()
+	{
+		Win32.GetWindowRect(m_hwnd, out RECT window);
+		nint content = Win32.FindWindowEx(m_hwnd, 0, "Microsoft.UI.Content.DesktopChildSiteBridge", null);
+		RECT inner;
+		if (content == 0 || !Win32.GetWindowRect(content, out inner))
+			Win32.GetClientRect(m_hwnd, out inner);
+		return ((window.Right - window.Left) - (inner.Right - inner.Left),
+			(window.Bottom - window.Top) - (inner.Bottom - inner.Top));
 	}
 
 	// While the user resizes the window, it keeps the frame's shape: the
@@ -331,10 +344,7 @@ internal sealed unsafe class MachineWindow
 			&& m_appWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
 		{
 			RECT* rect = (RECT*)lParam;
-			Win32.GetWindowRect(hwnd, out RECT window);
-			Win32.GetClientRect(hwnd, out RECT clientRect);
-			int frameX = (window.Right - window.Left) - (clientRect.Right - clientRect.Left);
-			int frameY = (window.Bottom - window.Top) - (clientRect.Bottom - clientRect.Top);
+			(int frameX, int frameY) = Chrome();
 			int titleBar = Scale(m_titleBar.ActualHeight);
 			int edge = (int)wParam;   // WMSZ_*
 			int width = rect->Right - rect->Left - frameX;

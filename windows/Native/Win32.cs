@@ -166,6 +166,9 @@ internal static unsafe partial class Win32
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public static partial bool GetWindowRect(nint hwnd, out RECT rect);
 
+	[LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+	public static partial nint FindWindowEx(nint parent, nint after, string? className, string? title);
+
 	[LibraryImport("user32.dll")]
 	public static partial uint GetDpiForWindow(nint hwnd);
 
