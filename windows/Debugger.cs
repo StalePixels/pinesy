@@ -3,12 +3,12 @@
 //
 // MAME's debugger in WinUI windows: the debugger "windows", which the
 // engine hands its stops to (pinesy_set_debugger_host()). The windows,
-// their menus, options and keys follow MAME's Qt debugger, as the GTK
-// debugger (debuggers/gtk) does. The console window has the registers,
+// their titles, menus, options and keys follow MAME's Qt debugger
+// (src/osd/modules/debugger/qt). The console window has the registers,
 // the disassembly at the program counter, the console's output and a
-// command line. The Windows menu opens memory, disassembly, log, points
-// and devices windows, as many as are wanted. Every window has the Debug
-// menu, and closes with the machine.
+// command line. Every window has the Debug menu, which opens memory,
+// disassembly, log, points and devices windows, as many as are wanted,
+// and every window closes with the machine.
 //
 // The windows' layout goes in MAME's debugger configuration, the
 // <debugger> element of the machine's .cfg file, as MAME's own debuggers
@@ -23,6 +23,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -225,6 +226,16 @@ internal static unsafe class Debugger
 	}
 
 	public static string CpuName() => Engine.Text(context => Engine.DebugCpuName(&Engine.ReceiveText, (void*)context));
+
+	// The console's title, as MAME's Qt debugger gives it: the system's
+	// short name, then the name and tag of the CPU the debugger shows.
+	public static string ConsoleTitle()
+	{
+		string tag = CpuName();
+		var system = Json(context => Engine.DebugDevice(":", &Engine.ReceiveText, (void*)context)) as JsonObject;
+		var cpu = Json(context => Engine.DebugDevice(tag, &Engine.ReceiveText, (void*)context)) as JsonObject;
+		return $"Debug: {(string?)system?["shortname"]} - {(string?)cpu?["name"]} '{tag}'";
+	}
 
 	public static string Expression(DebugView view) =>
 		Engine.Text(context => Engine.DebugViewExpression(view.Handle, &Engine.ReceiveText, (void*)context));
@@ -454,7 +465,7 @@ internal abstract unsafe class DebuggerWindow
 	{
 		m_app = app;
 		m_layout = layout;
-		Window = new Window { Title = title + " – Pinesy Debugger", ExtendsContentIntoTitleBar = true };
+		Window = new Window { Title = title, ExtendsContentIntoTitleBar = true };
 		Window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
 		Shell.OpenSize(Window, width, height);
 		Window.Closed += (_, _) =>
@@ -474,12 +485,22 @@ internal abstract unsafe class DebuggerWindow
 		return view;
 	}
 
-	// The window's content, under a title bar with the window's title.
-	protected void Build(string title, UIElement content, UIElement? bar = null)
+	private TitleBar? m_titleBar;
+
+	// The window's title, in the title bar and on the taskbar.
+	protected void SetTitle(string title)
 	{
-		var titleBar = new TitleBar
+		Window.Title = title;
+		if (m_titleBar != null)
+			m_titleBar.Title = title;
+	}
+
+	// The window's content, under a title bar with the window's title.
+	protected void Build(UIElement content, UIElement? bar = null)
+	{
+		var titleBar = m_titleBar = new TitleBar
 		{
-			Title = title,
+			Title = Window.Title,
 			IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"))) },
 		};
 		var root = new Grid();
@@ -622,17 +643,16 @@ internal abstract unsafe class DebuggerWindow
 		return item;
 	}
 
-	// A menu item that is on or off; its own state, so that a click and
-	// its key both change it once.
+	// A menu item that is on or off. Its state is its Tag, apart from
+	// IsChecked, so that a click and its key both change it once.
 	protected static ToggleMenuFlyoutItem Toggle(string text, bool on, Action<bool> changed, VirtualKey key = VirtualKey.None,
 		VirtualKeyModifiers modifiers = VirtualKeyModifiers.None)
 	{
-		var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = on };
-		bool state = on;
+		var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = on, Tag = on };
 		item.Click += (_, _) =>
 		{
-			state = !state;
-			item.IsChecked = state;
+			bool state = !(bool)item.Tag;
+			SetToggle(item, state);
 			changed(state);
 		};
 		if (key != VirtualKey.None)
@@ -640,23 +660,37 @@ internal abstract unsafe class DebuggerWindow
 		return item;
 	}
 
-	// The menu bar every debugger window starts with: Debug, then Windows.
+	// A toggle's state, set as it is shown, with no action.
+	protected static void SetToggle(ToggleMenuFlyoutItem item, bool on)
+	{
+		item.Tag = on;
+		item.IsChecked = on;
+	}
+
+	// The menu bar every debugger window starts with: the Debug menu.
 	protected MenuBar Menus()
 	{
 		var menuBar = new MenuBar();
 		menuBar.Items.Add(DebugMenu());
-		menuBar.Items.Add(WindowsMenu());
 		return menuBar;
 	}
 
+	// The Debug menu of MAME's Qt debugger, in every window: the new
+	// windows, running, stepping, the resets, and closing.
 	private MenuBarItem DebugMenu()
 	{
 		var debug = new MenuBarItem { Title = "Debug", AccessKey = "D" };
+		debug.Items.Add(Item("New Memory Window", OpenMemory, VirtualKey.M, VirtualKeyModifiers.Control, "M"));
+		debug.Items.Add(Item("New Disassembly Window", OpenDisassembly, VirtualKey.D, VirtualKeyModifiers.Control, "D"));
+		debug.Items.Add(Item("New Error Log Window", () => Open(new LogWindow(m_app, null)), VirtualKey.L, VirtualKeyModifiers.Control, "L"));
+		debug.Items.Add(Item("New (Break|Watch)points Window", () => Open(new PointsWindow(m_app, null)), VirtualKey.B, VirtualKeyModifiers.Control, "B"));
+		debug.Items.Add(Item("New Devices Window", () => Open(new DevicesWindow(m_app, null)), accessKey: "E"));
+		debug.Items.Add(new MenuFlyoutSeparator());
 		debug.Items.Add(Item("Run", () => Debugger.Command("go"), VirtualKey.F5));
 		debug.Items.Add(Item("Run And Hide Debugger", Debugger.RunAndHide, VirtualKey.F12));
 		debug.Items.Add(Item("Run to Next CPU", () => Debugger.Command("next"), VirtualKey.F6));
-		debug.Items.Add(Item("Run until Next Interrupt", () => Debugger.Command("gint"), VirtualKey.F7));
-		debug.Items.Add(Item("Run until VBLANK", () => Debugger.Command("gvblank"), VirtualKey.F8));
+		debug.Items.Add(Item("Run to Next Interrupt on This CPU", () => Debugger.Command("gint"), VirtualKey.F7));
+		debug.Items.Add(Item("Run to Next VBlank", () => Debugger.Command("gvblank"), VirtualKey.F8));
 		debug.Items.Add(new MenuFlyoutSeparator());
 		debug.Items.Add(Item("Step Into", () => Debugger.Command("step"), VirtualKey.F11));
 		debug.Items.Add(Item("Step Over", () => Debugger.Command("over"), VirtualKey.F10));
@@ -676,21 +710,21 @@ internal abstract unsafe class DebuggerWindow
 		return debug;
 	}
 
-	// The Windows menu, in every debugger window.
-	private MenuBarItem WindowsMenu()
+	// A window opened from this one: 100 pixels right of and below it, as
+	// in MAME's Qt debugger.
+	protected void Open(DebuggerWindow window)
 	{
-		var menu = new MenuBarItem { Title = "Windows", AccessKey = "W" };
-		menu.Items.Add(Item("New Memory Window", OpenMemory, VirtualKey.M, VirtualKeyModifiers.Control, "M"));
-		menu.Items.Add(Item("New Disassembly Window", OpenDisassembly, VirtualKey.D, VirtualKeyModifiers.Control, "D"));
-		menu.Items.Add(Item("New Error Log Window", () => Debugger.Add(new LogWindow(m_app, null)), VirtualKey.L, VirtualKeyModifiers.Control, "L"));
-		menu.Items.Add(Item("New Points Window", () => Debugger.Add(new PointsWindow(m_app, null)), VirtualKey.B, VirtualKeyModifiers.Control, "B"));
-		menu.Items.Add(Item("New Devices Window", () => Debugger.Add(new DevicesWindow(m_app, null)), accessKey: "E"));
-		return menu;
+		Debugger.Add(window);
+		double scale = Win32.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(Window)) / 96.0;
+		Windows.Graphics.PointInt32 at = Window.AppWindow.Position;
+		int offset = (int)Math.Round(100 * scale);
+		window.Window.AppWindow.Move(new Windows.Graphics.PointInt32(at.X + offset, at.Y + offset));
+		Shell.OpenSize(window.Window, window.Window.AppWindow.Size.Width / scale, window.Window.AppWindow.Size.Height / scale);
 	}
 
-	protected virtual void OpenMemory() => Debugger.Add(new MemoryWindow(m_app, null));
+	protected virtual void OpenMemory() => Open(new MemoryWindow(m_app, null));
 
-	protected virtual void OpenDisassembly() => Debugger.Add(new DisassemblyWindow(m_app, null));
+	protected virtual void OpenDisassembly() => Open(new DisassemblyWindow(m_app, null));
 
 	protected static Border Framed(UIElement child) => new()
 	{
@@ -834,6 +868,10 @@ internal sealed class ConsoleWindow : DebuggerWindow
 	private readonly HistoryBox m_command;
 	private readonly Choice m_rightColumn;
 	private readonly BreakpointItems m_breakpoints;
+	private readonly ToggleMenuFlyoutItem m_processorDock;
+	private readonly ToggleMenuFlyoutItem m_dasmDock;
+	private readonly Action<bool> m_showProcessor;
+	private readonly Action<bool> m_showDasm;
 	private readonly List<MenuFlyoutSubItem> m_images = [];
 	private readonly List<MenuFlyoutItem> m_unmount = [];
 
@@ -841,7 +879,7 @@ internal sealed class ConsoleWindow : DebuggerWindow
 	protected override int Type => LayoutType;
 	protected override DebugView SelectionView => m_disassembly;
 
-	public ConsoleWindow(App app, XElement? layout) : base(app, "Debugger", 1000, 720, layout)
+	public ConsoleWindow(App app, XElement? layout) : base(app, "Debug", 1000, 600, layout)
 	{
 		m_state = View(Engine.DebugState);
 		m_disassembly = View(Engine.DebugDisassembly);
@@ -867,7 +905,6 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		ImagesMenu(menuBar);
 
 		m_command = new HistoryBox("Command (help for the list)");
-		m_command.Box.FontFamily = new FontFamily("Cascadia Mono, Consolas");
 		m_command.Entered = Execute;
 		m_command.Escaped = () => m_command.Text = "";
 
@@ -893,20 +930,22 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 		// the panes: the processor at the left, the disassembly above the console
 		var docks = new MenuBarItem { Title = "Docks", AccessKey = "K" };
-		docks.Items.Add(Toggle("processor", true, shown =>
+		m_showProcessor = shown =>
 		{
 			state.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
 			grid.ColumnDefinitions[0].Width = shown ? new GridLength(240) : new GridLength(0);
-		}));
-		docks.Items.Add(Toggle("dasm", true, shown =>
+		};
+		m_showDasm = shown =>
 		{
 			disassembly.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
 			grid.RowDefinitions[0].Height = shown ? new GridLength(3, GridUnitType.Star) : new GridLength(0);
-		}));
+		};
+		docks.Items.Add(m_processorDock = Toggle("processor", true, m_showProcessor));
+		docks.Items.Add(m_dasmDock = Toggle("dasm", true, m_showDasm));
 		menuBar.Items.Add(docks);
 
 		m_disassembly.Updated += UpdateBreakpointItems;
-		Build("Debugger", grid, menuBar);
+		Build(grid, menuBar);
 		m_command.Box.Focus(FocusState.Programmatic);
 
 		// the close button runs the machine and hides the debugger, which
@@ -922,8 +961,14 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 	protected override void CloseWindow() => Engine.RequestExit();
 
-	protected override void SaveDetails(XElement element) =>
+	// The docks shown go in attributes of Pinesy's own, as the Qt
+	// debugger keeps its docks in its own "qtwindowstate".
+	protected override void SaveDetails(XElement element)
+	{
 		element.Add(new XAttribute("rightbar", m_rightColumn.Value));
+		element.Add(new XAttribute("pinesyprocessordock", (bool)m_processorDock.Tag ? 1 : 0));
+		element.Add(new XAttribute("pinesydasmdock", (bool)m_dasmDock.Tag ? 1 : 0));
+	}
 
 	protected override void SaveHistory(XElement element) => m_command.History.Save(element);
 
@@ -932,7 +977,18 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		int? column = Number(element, "rightbar");
 		if (BreakpointItems.IsRightColumn(column))
 			m_rightColumn.Choose(column!.Value);
+		RestoreDock(element, "pinesyprocessordock", m_processorDock, m_showProcessor);
+		RestoreDock(element, "pinesydasmdock", m_dasmDock, m_showDasm);
 		m_command.History.Restore(element);
+	}
+
+	private static void RestoreDock(XElement element, string name, ToggleMenuFlyoutItem item, Action<bool> show)
+	{
+		if (Number(element, name) is int shown)
+		{
+			SetToggle(item, shown != 0);
+			show(shown != 0);
+		}
 	}
 
 	public override void Stopped()
@@ -940,7 +996,7 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		// the views follow the CPU the debugger shows
 		Engine.DebugViewSetSourceForCpu(m_state.Handle);
 		Engine.DebugViewSetSourceForCpu(m_disassembly.Handle);
-		Window.Title = $"Debugger: {Debugger.CpuName()} – Pinesy";
+		SetTitle(Debugger.ConsoleTitle());
 		base.Stopped();
 	}
 
@@ -1040,11 +1096,12 @@ internal sealed class ConsoleWindow : DebuggerWindow
 		}
 	}
 
-	// A dismissed dialog mounts no file, and the console says so, as in
-	// MAME's own debuggers.
+	// The dialog opens in the current directory. A dismissed dialog mounts
+	// no file, and the console says so, as in MAME's own debuggers.
 	private async void Mount(int index)
 	{
-		string? path = await Shell.PickFile(Window, "Select an image file", [new Shell.Filter("All files (*.*)", [])]);
+		string? path = await Shell.PickFile(Window, "Select an image file", [new Shell.Filter("All files (*.*)", [])],
+			Environment.CurrentDirectory);
 		if (Closing)
 			return;
 		Engine.DebugImageMount(index, path ?? "");
@@ -1067,16 +1124,16 @@ internal sealed unsafe class MemoryWindow : DebuggerWindow
 	protected override int Type => LayoutType;
 	protected override DebugView SelectionView => m_view;
 
-	public MemoryWindow(App app, XElement? layout) : base(app, "Memory", 720, 520, layout)
+	public MemoryWindow(App app, XElement? layout) : base(app, "Debug: Memory View", 800, 400, layout)
 	{
 		DebugView view = m_view = View(Engine.DebugMemory);
 		Engine.DebugViewSetSourceForCpu(view.Handle);
 		view.ContextItems = LastPcItem;
 
 		var bar = new StackPanel { Orientation = Orientation.Horizontal };
-		bar.Children.Add(m_source = SourceList(view, SourceChanged));
 		m_expression = ExpressionBox(view, "0");
 		bar.Children.Add(m_expression.Box);
+		bar.Children.Add(m_source = SourceList(view, SourceChanged));
 
 		pinesy_debug_memory_t memory = Memory();
 		var options = new MenuBarItem { Title = "Options", AccessKey = "O" };
@@ -1118,7 +1175,7 @@ internal sealed unsafe class MemoryWindow : DebuggerWindow
 
 		var menuBar = Menus();
 		menuBar.Items.Add(options);
-		Build("Memory", Framed(view), Top(menuBar, bar));
+		Build(Framed(view), Top(menuBar, bar));
 	}
 
 	private pinesy_debug_memory_t Memory()
@@ -1162,7 +1219,7 @@ internal sealed unsafe class MemoryWindow : DebuggerWindow
 	protected override void OpenMemory()
 	{
 		var window = new MemoryWindow(m_app, null);
-		Debugger.Add(window);
+		Open(window);
 		window.m_source.SelectedIndex = m_source.SelectedIndex;
 		window.m_expression.Text = Debugger.Expression(m_view);
 		SubmitExpression(window.m_view, window.m_expression);
@@ -1206,7 +1263,7 @@ internal sealed unsafe class MemoryWindow : DebuggerWindow
 		if (Number(element, "reverse") is int reverse && (reverse != 0) != (memory.reverse != 0))
 		{
 			Set(m => m with { reverse = reverse != 0 ? 1 : 0 });
-			m_reverse.IsChecked = reverse != 0;
+			SetToggle(m_reverse, reverse != 0);
 		}
 		if (Number(element, "addressmode") is int mode and (0 or 1))
 			m_addressMode.Choose(mode);
@@ -1233,7 +1290,7 @@ internal sealed unsafe class DisassemblyWindow : DebuggerWindow
 	protected override int Type => LayoutType;
 	protected override DebugView SelectionView => m_view;
 
-	public DisassemblyWindow(App app, XElement? layout) : base(app, "Disassembly", 720, 520, layout)
+	public DisassemblyWindow(App app, XElement? layout) : base(app, "Debug: Disassembly View", 800, 400, layout)
 	{
 		DebugView view = m_view = View(Engine.DebugDisassembly);
 		Engine.DebugViewSetSourceForCpu(view.Handle);
@@ -1266,7 +1323,7 @@ internal sealed unsafe class DisassemblyWindow : DebuggerWindow
 			bool haveCursor = view.Handle != 0 && Engine.DebugViewCursor(view.Handle, out cursor) != 0 && cursor.visible != 0;
 			m_breakpoints.Update(haveCursor, cursor);
 		};
-		Build("Disassembly", Framed(view), Top(menuBar, bar));
+		Build(Framed(view), Top(menuBar, bar));
 	}
 
 	// An Options action at the cursor, on this view's CPU.
@@ -1282,7 +1339,7 @@ internal sealed unsafe class DisassemblyWindow : DebuggerWindow
 	protected override void OpenDisassembly()
 	{
 		var window = new DisassemblyWindow(m_app, null);
-		Debugger.Add(window);
+		Open(window);
 		window.m_source.SelectedIndex = m_source.SelectedIndex;
 		window.m_expression.Text = Debugger.Expression(m_view);
 		SubmitExpression(window.m_view, window.m_expression);
@@ -1315,52 +1372,42 @@ internal sealed class LogWindow : DebuggerWindow
 	protected override int Type => LayoutType;
 	protected override DebugView SelectionView => m_view;
 
-	public LogWindow(App app, XElement? layout) : base(app, "Error Log", 720, 420, layout)
+	public LogWindow(App app, XElement? layout) : base(app, "Debug: Machine Log", 800, 400, layout)
 	{
-		Build("Error Log", Framed(m_view = View(Engine.DebugLog)), Menus());
+		Build(Framed(m_view = View(Engine.DebugLog)), Menus());
 	}
 }
 
-// Breakpoints, watchpoints, registerpoints and exception points, one tab
-// each; the Options menu chooses the tab too.
+// Breakpoints, watchpoints, registerpoints or exception points, one kind
+// at a time.
 internal sealed class PointsWindow : DebuggerWindow
 {
-	private readonly TabView m_tabs;
+	private static readonly string[] s_titles =
+		["Debug: All Breakpoints", "Debug: All Watchpoints", "Debug: All Registerpoints", "Debug: All Exceptionpoints"];
+
 	private readonly Choice m_type;
 
 	public const int LayoutType = 5;
 	protected override int Type => LayoutType;
-	protected override DebugView? SelectionView => m_tabs.SelectedIndex >= 0 && m_tabs.SelectedIndex < m_views.Count ? m_views[m_tabs.SelectedIndex] : null;
+	protected override DebugView? SelectionView => m_views[m_type.Value];
 
-	public PointsWindow(App app, XElement? layout) : base(app, "Points", 720, 420, layout)
+	// One view for each kind of point; the Options menu chooses the one
+	// shown, and the title names it, as in MAME's Qt debugger.
+	public PointsWindow(App app, XElement? layout) : base(app, s_titles[0], 800, 400, layout)
 	{
-		// The tabs are only the strip; the views fill a grid below it, as
-		// a tab's own content is only as tall as it asks to be.
-		var tabs = m_tabs = new TabView { IsAddTabButtonVisible = false, CanReorderTabs = false };
 		var views = new Grid();
-		(int type, string name)[] kinds =
-		[
-			(Engine.DebugBreakpoints, "Breakpoints"),
-			(Engine.DebugWatchpoints, "Watchpoints"),
-			(Engine.DebugRegisterPoints, "Registerpoints"),
-			(Engine.DebugExceptionPoints, "Exception points"),
-		];
-		foreach ((int type, string name) in kinds)
+		foreach (int type in (int[])[Engine.DebugBreakpoints, Engine.DebugWatchpoints, Engine.DebugRegisterPoints, Engine.DebugExceptionPoints])
 		{
-			tabs.TabItems.Add(new TabViewItem { Header = name, IsClosable = false });
 			Border view = Framed(View(type));
 			view.Visibility = views.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 			views.Children.Add(view);
 		}
-		m_type = new Choice(0, type => tabs.SelectedIndex = type);
-		tabs.SelectionChanged += (_, _) =>
+		m_type = new Choice(0, type =>
 		{
 			for (int i = 0; i < views.Children.Count; i++)
-				views.Children[i].Visibility = i == tabs.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
-			if (tabs.SelectedIndex >= 0)
-				m_type.Show(tabs.SelectedIndex);
-		};
-		tabs.SelectedIndex = 0;
+				views.Children[i].Visibility = i == type ? Visibility.Visible : Visibility.Collapsed;
+			SetTitle(s_titles[type]);
+		});
 
 		var options = new MenuBarItem { Title = "Options", AccessKey = "O" };
 		options.Items.Add(m_type.Item("Breakpoints", 0, VirtualKey.Number1, VirtualKeyModifiers.Control));
@@ -1369,17 +1416,17 @@ internal sealed class PointsWindow : DebuggerWindow
 		options.Items.Add(m_type.Item("Exceptionpoints", 3, VirtualKey.Number4, VirtualKeyModifiers.Control));
 		var menuBar = Menus();
 		menuBar.Items.Add(options);
-		Build("Points", views, Top(menuBar, tabs));
+		Build(views, menuBar);
 	}
 
-	// The tab shown: 0 breakpoints, 1 watchpoints, 2 registerpoints, 3
+	// The kind shown: 0 breakpoints, 1 watchpoints, 2 registerpoints, 3
 	// exception points, as MAME numbers them.
 	protected override void SaveDetails(XElement element) =>
-		element.Add(new XAttribute("bwtype", Math.Max(0, m_tabs.SelectedIndex)));
+		element.Add(new XAttribute("bwtype", m_type.Value));
 
 	protected override void Restore(XElement element)
 	{
-		if (Number(element, "bwtype") is int type && type >= 0 && type < m_tabs.TabItems.Count)
+		if (Number(element, "bwtype") is int type && type >= 0 && type < s_titles.Length)
 			m_type.Choose(type);
 	}
 }
@@ -1393,7 +1440,7 @@ internal sealed unsafe class DevicesWindow : DebuggerWindow
 	public const int LayoutType = 6;
 	protected override int Type => LayoutType;
 
-	public DevicesWindow(App app, XElement? layout) : base(app, "Devices", 600, 400, layout)
+	public DevicesWindow(App app, XElement? layout) : base(app, "Debug: All Devices", 600, 400, layout)
 	{
 		// a node shows its Content, the row, through the template
 		var tree = new TreeView
@@ -1405,7 +1452,7 @@ internal sealed unsafe class DevicesWindow : DebuggerWindow
 		};
 		if (Debugger.Json(context => Engine.DebugDevices(&Engine.ReceiveText, (void*)context)) is JsonObject root
 				&& root.ContainsKey("tag"))
-			tree.RootNodes.Add(Node(root, true));
+			tree.RootNodes.Add(Node(root, 0));
 		tree.DoubleTapped += (_, _) => Activate(tree.SelectedNode);
 		tree.KeyDown += (_, e) =>
 		{
@@ -1416,43 +1463,119 @@ internal sealed unsafe class DevicesWindow : DebuggerWindow
 			}
 		};
 
-		var header = Row("Tag", "Name");
-		header.Margin = new Thickness(8, 4, 8, 0);
+		// The header lines up with the root device's row, wherever the
+		// tree's item template puts it. The tag column fits the widest tag
+		// once the rows can be measured, as Qt's resizeColumnToContents()
+		// does, and the header's grip resizes it.
+		m_header = Row("Tag", "Name", 0, header: true);
+		var grip = new ResizeGrip { Width = 8, Margin = new Thickness(-4, 0, -4, 0), HorizontalAlignment = HorizontalAlignment.Left };
+		Grid.SetColumn(grip, 1);
+		m_header.Children.Add(grip);
+		grip.Moved = width => SetTagWidth(width);
+		grip.Width0 = () => m_tagWidth;
 		var content = new Grid();
 		content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 		content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-		content.Children.Add(header);
+		content.Children.Add(m_header);
 		var scroller = new ScrollViewer { Content = tree };
 		Grid.SetRow(scroller, 1);
 		content.Children.Add(scroller);
-		Build("Devices", content, Menus());
+		if (tree.RootNodes.Count > 0 && tree.RootNodes[0].Content is Grid rootRow)
+		{
+			bool fitted = false;
+			rootRow.SizeChanged += (_, _) =>
+			{
+				double x = rootRow.TransformToVisual(content).TransformPoint(default).X;
+				m_header.Margin = new Thickness(x, 4, 8, 0);
+				if (!fitted)
+				{
+					fitted = true;
+					SetTagWidth(FittedTagWidth());
+				}
+			};
+		}
+		Build(content, Menus());
 	}
 
-	// a device's tag (the root device's is <root>) and its name, in two columns
-	private static Grid Row(string tag, string name)
+	private readonly Grid m_header;
+	private readonly List<(Grid Row, TextBlock Tag, int Depth)> m_rows = [];
+	private double m_tagWidth = 220;
+
+	// The tree indents each level by this much: TreeViewItem's
+	// UpdateIndentation in WinUI.
+	private const double Indentation = 16;
+
+	// The tag column's width at the root: each row's is narrower by its
+	// indentation, so every name starts at the same place.
+	private void SetTagWidth(double width)
+	{
+		m_tagWidth = Math.Max(Indentation, width);
+		m_header.ColumnDefinitions[0].Width = new GridLength(m_tagWidth);
+		foreach ((Grid row, _, int depth) in m_rows)
+			row.ColumnDefinitions[0].Width = new GridLength(Math.Max(0, m_tagWidth - depth * Indentation));
+	}
+
+	// The width that shows every tag whole, with a gap before the name.
+	private double FittedTagWidth()
+	{
+		double widest = 0;
+		foreach ((_, TextBlock tag, int depth) in m_rows)
+		{
+			tag.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+			widest = Math.Max(widest, depth * Indentation + tag.DesiredSize.Width);
+		}
+		return widest > 0 ? widest + 12 : m_tagWidth;
+	}
+
+	// A device's tag (the root device's is <root>) and its name, in two
+	// columns. The tag column is narrower by the row's indentation, so
+	// every name starts at the same place, as in Qt's tree view.
+	private Grid Row(string tag, string name, int depth, bool header = false)
 	{
 		var row = new Grid();
-		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, m_tagWidth - depth * Indentation)) });
 		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-		row.Children.Add(new TextBlock { Text = tag });
+		var first = new TextBlock { Text = tag, TextTrimming = TextTrimming.CharacterEllipsis };
+		row.Children.Add(first);
 		var second = new TextBlock { Text = name };
 		Grid.SetColumn(second, 1);
 		row.Children.Add(second);
+		if (!header)
+			m_rows.Add((row, first, depth));
 		return row;
 	}
 
-	private TreeViewNode Node(JsonObject device, bool root)
+	// The tree's item, which a screen reader reads, takes the row's text
+	// as its name. Items are reused for other rows as the tree scrolls, so
+	// the name is set each time a row is placed in one.
+	private static void NameItem(Grid row, string text)
 	{
+		row.Loaded += (_, _) =>
+		{
+			DependencyObject? parent = row;
+			while (parent != null && parent is not TreeViewItem)
+				parent = VisualTreeHelper.GetParent(parent);
+			if (parent is TreeViewItem item)
+				AutomationProperties.SetName(item, text);
+		};
+	}
+
+	private TreeViewNode Node(JsonObject device, int depth)
+	{
+		string tag = depth == 0 ? "<root>" : (string?)device["basetag"] ?? "";
+		string name = (string?)device["name"] ?? "";
+		Grid row = Row(tag, name, depth);
+		NameItem(row, $"{tag} {name}");
 		var node = new TreeViewNode
 		{
-			Content = Row(root ? "<root>" : (string?)device["basetag"] ?? "", (string?)device["name"] ?? ""),
+			Content = row,
 			IsExpanded = true,
 		};
 		m_tags[node] = (string?)device["tag"] ?? ":";
 		foreach (JsonNode? child in device["children"] as JsonArray ?? [])
 		{
 			if (child is JsonObject c)
-				node.Children.Add(Node(c, false));
+				node.Children.Add(Node(c, depth + 1));
 		}
 		return node;
 	}
@@ -1460,7 +1583,36 @@ internal sealed unsafe class DevicesWindow : DebuggerWindow
 	private void Activate(TreeViewNode? node)
 	{
 		if (node != null && m_tags.TryGetValue(node, out string? tag))
-			Debugger.Add(new DeviceWindow(m_app, null, tag));
+			Open(new DeviceWindow(m_app, null, tag));
+	}
+}
+
+// A grip that resizes a column by a drag, with the system's resize
+// pointer over it.
+internal sealed class ResizeGrip : Grid
+{
+	public Action<double>? Moved;
+	public Func<double>? Width0;
+	private double m_startX;
+	private double m_startWidth;
+
+	public ResizeGrip()
+	{
+		Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+		ProtectedCursor = Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.SizeWestEast);
+		PointerPressed += (_, e) =>
+		{
+			m_startX = e.GetCurrentPoint(null).Position.X;
+			m_startWidth = Width0?.Invoke() ?? 0;
+			CapturePointer(e.Pointer);
+			e.Handled = true;
+		};
+		PointerMoved += (_, e) =>
+		{
+			if (PointerCaptures?.Count > 0)
+				Moved?.Invoke(m_startWidth + e.GetCurrentPoint(null).Position.X - m_startX);
+		};
+		PointerReleased += (_, e) => ReleasePointerCapture(e.Pointer);
 	}
 }
 
@@ -1474,12 +1626,12 @@ internal sealed unsafe class DeviceWindow : DebuggerWindow
 	protected override int Type => LayoutType;
 
 	// tag null: the device the layout names, or the root device
-	public DeviceWindow(App app, XElement? layout, string? tag) : base(app, "Device", 600, 400, layout)
+	public DeviceWindow(App app, XElement? layout, string? tag) : base(app, "Debug: Device", 600, 400, layout)
 	{
 		tag ??= (string?)layout?.Attribute("device-tag") ?? ":";
 		JsonObject device = Debugger.Json(context => Engine.DebugDevice(tag, &Engine.ReceiveText, (void*)context)) as JsonObject ?? new JsonObject();
 		m_tag = (string?)device["tag"] ?? tag;
-		Window.Title = $"Device {m_tag} – Pinesy Debugger";
+		SetTitle($"Debug: Device {m_tag}");
 
 		var panel = new StackPanel { Margin = new Thickness(8) };
 		var facts = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 8) };
@@ -1525,33 +1677,34 @@ internal sealed unsafe class DeviceWindow : DebuggerWindow
 				if (space is not JsonObject s)
 					continue;
 				indexes.Add((int?)s["index"] ?? 0);
+				// the row's number, from 1, as Qt's table numbers its rows
 				list.Items.Add(SpaceRow([
-					((int?)s["index"] ?? 0).ToString(), (string?)s["name"] ?? "", ((int?)s["data_width"] ?? 0).ToString(),
+					indexes.Count.ToString(), (string?)s["name"] ?? "", ((int?)s["data_width"] ?? 0).ToString(),
 					((int?)s["address_width"] ?? 0).ToString(), ((int?)s["address_shift"] ?? 0).ToString(),
 					((int?)s["alignment"] ?? 0).ToString(), (string?)s["endianness"] ?? "",
 				]));
 			}
-			void Open()
+			void OpenSpace()
 			{
 				if (list.SelectedIndex < 0)
 					return;
 				var memory = new MemoryWindow(m_app, null);
-				Debugger.Add(memory);
+				Open(memory);
 				memory.SelectSpace(m_tag, indexes[list.SelectedIndex]);
 			}
-			list.DoubleTapped += (_, _) => Open();
+			list.DoubleTapped += (_, _) => OpenSpace();
 			list.KeyDown += (_, e) =>
 			{
 				if (e.Key == VirtualKey.Enter)
 				{
-					Open();
+					OpenSpace();
 					e.Handled = true;
 				}
 			};
 			box.Children.Add(list);
 			panel.Children.Add(Framed(box));
 		}
-		Build($"Device {m_tag}", new ScrollViewer { Content = panel }, Menus());
+		Build(new ScrollViewer { Content = panel }, Menus());
 	}
 
 	private static Grid SpaceRow(string[] cells)

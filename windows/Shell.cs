@@ -44,24 +44,26 @@ internal static class Shell
 		appWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, w, h));
 	}
 
-	public static Task<string?> PickFile(Window owner, string title, IReadOnlyList<Filter> filters) =>
-		RunDialog(Handle(owner), open: true, folder: false, title, filters, null);
+	// folder: the folder the dialog opens in. Without one, it opens in the
+	// folder the system keeps for this app: the last one used.
+	public static Task<string?> PickFile(Window owner, string title, IReadOnlyList<Filter> filters, string? folder = null) =>
+		RunDialog(Handle(owner), open: true, folder: false, title, filters, null, folder);
 
 	public static Task<string?> PickFolder(Window owner, string title) =>
-		RunDialog(Handle(owner), open: true, folder: true, title, [], null);
+		RunDialog(Handle(owner), open: true, folder: true, title, [], null, null);
 
 	public static Task<string?> PickSaveFile(Window owner, string title, IReadOnlyList<Filter> filters, string name) =>
-		RunDialog(Handle(owner), open: false, folder: false, title, filters, name);
+		RunDialog(Handle(owner), open: false, folder: false, title, filters, name, null);
 
 	private static Task<string?> RunDialog(nint owner, bool open, bool folder, string title, IReadOnlyList<Filter> filters,
-		string? name)
+		string? name, string? start)
 	{
 		var result = new TaskCompletionSource<string?>();
 		var thread = new Thread(() =>
 		{
 			try
 			{
-				result.SetResult(ShowDialog(owner, open, folder, title, filters, name));
+				result.SetResult(ShowDialog(owner, open, folder, title, filters, name, start));
 			}
 			catch (Exception e)
 			{
@@ -84,7 +86,7 @@ internal static class Shell
 	private const int ERROR_CANCELLED = unchecked((int)0x800704C7);
 
 	private static unsafe string? ShowDialog(nint owner, bool open, bool folder, string title, IReadOnlyList<Filter> filters,
-		string? name)
+		string? name, string? start)
 	{
 		Guid clsid = open ? new Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7") : new Guid("C0B4E2F3-BA21-4773-8DBA-335EC946EB8B");
 		var dialog = (IFileDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(clsid)!)!;
@@ -119,6 +121,11 @@ internal static class Shell
 			}
 			if (name != null)
 				dialog.SetFileName(name);
+			if (start != null && SHCreateItemFromParsingName(start, 0, typeof(IShellItem).GUID, out IShellItem? startItem) == 0)
+			{
+				dialog.SetFolder(startItem!);
+				Marshal.ReleaseComObject(startItem!);
+			}
 			int shown = dialog.Show(owner);
 			if (shown == ERROR_CANCELLED)
 				return null;
@@ -187,6 +194,10 @@ internal static class Shell
 		void GetAttributes(uint mask, out uint attributes);
 		void Compare(IShellItem other, uint hint, out int order);
 	}
+
+	[DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+	private static extern int SHCreateItemFromParsingName(string path, nint context, in Guid iid,
+		[MarshalAs(UnmanagedType.Interface)] out IShellItem? item);
 
 	//------------------------------------------------------------
 

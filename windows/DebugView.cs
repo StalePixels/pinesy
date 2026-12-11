@@ -94,16 +94,16 @@ internal sealed unsafe class DebugView : Grid, IDisposable
 		m_canvas.RemoveFromVisualTree();
 	}
 
-	// MAME's debugger font. DirectWrite takes one family, so a font that
-	// Windows does not have, and "auto", give Consolas, which every
-	// Windows has. The size is in points; none gives 13 pixels.
+	// MAME's debugger font, with the Qt debugger's default: "auto", and a
+	// font that Windows does not have, give Courier New, and no size gives
+	// 11 points. DirectWrite takes one family, which Windows must have.
 	private static CanvasTextFormat Font()
 	{
 		double points = 0;
 		string family = Engine.Text(context => points = Engine.DebugFont(&Engine.ReceiveText, (void*)context));
 		if (family.Length == 0 || family == "auto" || !CanvasTextFormat.GetSystemFontFamilies().Contains(family, StringComparer.OrdinalIgnoreCase))
-			family = "Consolas";
-		return new CanvasTextFormat { FontFamily = family, FontSize = points > 0 ? (float)(points * 96 / 72) : 13 };
+			family = "Courier New";
+		return new CanvasTextFormat { FontFamily = family, FontSize = (float)((points > 0 ? points : 11) * 96 / 72) };
 	}
 
 	// The view's machine has gone: nothing more is asked of it.
