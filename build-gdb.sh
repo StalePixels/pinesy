@@ -8,14 +8,15 @@
 #
 # Usage: build-gdb.sh [--prefix DIR] [--check]
 #
-# On Linux, the build first checks that the system has what it needs
-# and names the package of this OS for each missing part
-# (cmake/PinesyGdbCheck.cmake). --check runs only that check, and does
+# On Linux and on Windows (MSYS2's UCRT64 shell), the build first checks
+# that the system has what it needs and names the package of this OS for
+# each missing part (cmake/PinesyGdbCheck.cmake). --check runs only that check, and does
 # not fetch the source; build.sh runs it before the engine build.
 #
 # The source is vendor/gdb, a shallow checkout of a GDB release tag. The
 # build runs out of tree in build/gdb/obj and installs into DIR (default
-# build/gdb/install), which gets bin/gdb-pinesy and bin/objcopy-pinesy.
+# build/gdb/install), which gets bin/gdb-pinesy and bin/objcopy-pinesy
+# (with .exe on Windows).
 #
 # Only three targets are built in: z80-unknown-elf, arm-none-eabi (bare
 # metal) and arm-linux-gnueabihf (GNU/Linux). Python is not built in.
@@ -23,7 +24,8 @@
 # GMP and MPFR come from GMP_PREFIX and MPFR_PREFIX (a folder with
 # include and lib). On macOS they default to Homebrew's and are linked
 # statically, so the program loads only libraries that come with macOS.
-# On other systems they default to the system's, as shared libraries.
+# On other systems they default to the system's, as shared libraries;
+# on Windows the app carries their DLLs (windows/build.sh).
 # bash 3.2 and BSD tools.
 
 set -e
@@ -107,6 +109,7 @@ if [ ! -f "$src/gdb/ada-lex.c" ] && ! command -v flex >/dev/null 2>&1; then
 fi
 
 extra=()
+exe=
 case "$(uname -s)" in
 	Darwin)
 		jobs=$(sysctl -n hw.ncpu)
@@ -134,6 +137,10 @@ case "$(uname -s)" in
 		# so configure must not find it. Every configure script in the
 		# tree reads this variable from the environment.
 		export ac_cv_func_pipe2=no
+		;;
+	MINGW*)
+		jobs=$(nproc)
+		exe=.exe
 		;;
 	*)
 		jobs=$(nproc)
@@ -185,8 +192,10 @@ echo "build-gdb: installed $prefix/bin/gdb-pinesy"
 # Flatpak manifests build objcopy-pinesy from the binutils release.
 if [ -d "$src/binutils" ]; then
 	make MAKEINFO=true configure-binutils
-	make -C binutils -j"$jobs" MAKEINFO=true objcopy
+	make -C binutils -j"$jobs" MAKEINFO=true "objcopy$exe"
 	mkdir -p "$prefix/bin"
-	install -m 755 binutils/objcopy "$prefix/bin/objcopy-pinesy"
-	echo "build-gdb: installed $prefix/bin/objcopy-pinesy"
+	# libtool installs the program itself: on Windows, binutils/objcopy.exe
+	# is libtool's wrapper, and the program is in binutils/.libs
+	(cd binutils && ./libtool --mode=install install -m 755 "objcopy$exe" "$prefix/bin/objcopy-pinesy$exe")
+	echo "build-gdb: installed $prefix/bin/objcopy-pinesy$exe"
 fi

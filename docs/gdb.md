@@ -7,13 +7,14 @@
 
 The name differs from `gdb` so it never clashes with a GDB from the system.
 
-`objcopy-pinesy` is GNU binutils' `objcopy`, built for the same targets. The macOS app and a Linux build from source build it from the same source as `gdb-pinesy`, the binutils in `vendor/gdb`. The KDE and GNOME Flatpaks build it from the binutils 2.47 release tarball. It makes the Z80 ELF symbol files that `gdb-pinesy` reads (see [Symbol files for the Z80](#symbol-files-for-the-z80)). No other binutils program is built.
+`objcopy-pinesy` is GNU binutils' `objcopy`, built for the same targets. The macOS app, the Windows app and a Linux build from source build it from the same source as `gdb-pinesy`, the binutils in `vendor/gdb`. The KDE and GNOME Flatpaks build it from the binutils 2.47 release tarball. It makes the Z80 ELF symbol files that `gdb-pinesy` reads (see [Symbol files for the Z80](#symbol-files-for-the-z80)). No other binutils program is built.
 
 ## Where it is
 
 | Build | Path |
 |---|---|
 | macOS app | `Pinesy.app/Contents/MacOS/gdb-pinesy` and `objcopy-pinesy` |
+| Windows app | `gdb-pinesy.exe` and `objcopy-pinesy.exe`, in the program folder, which the installer puts on the user's `PATH` |
 | KDE and GNOME Flatpak | `/app/bin/gdb-pinesy` and `objcopy-pinesy` |
 | Linux build from source | `build/gdb/install/bin/gdb-pinesy` and `objcopy-pinesy` |
 
@@ -24,6 +25,8 @@ The name differs from `gdb` so it never clashes with a GDB from the system.
 Python is not built in. GDB's Python needs a Python installation and its standard library at run time, and an app bundle cannot rely on Homebrew's. Use GDB's command scripts (`-x`) and the machine interface (`--interpreter=mi`) for automation.
 
 The macOS `gdb-pinesy` loads only libraries that macOS has. GMP and MPFR are linked into it. `objcopy-pinesy` loads only `libSystem` and `libz`.
+
+On Windows, `gdb-pinesy.exe` and `objcopy-pinesy.exe` load the MSYS2 DLLs that the app carries beside them, GMP's, MPFR's, expat's and ncurses' among them.
 
 ## Connect to the Next
 
@@ -120,7 +123,7 @@ The machine window shows a Continue button while the Next is stopped in MAME's d
 
 ## Data directory
 
-The data directory (`show data-directory`) holds the system call tables for `catch syscall`. The macOS app does not carry it. Without it, GDB works as usual, and `catch syscall` cannot name system calls. Point `-data-directory` at a copy of `share/gdb` from `build/gdb/install` to get them.
+The data directory (`show data-directory`) holds the system call tables for `catch syscall`. The macOS and Windows apps do not carry it. Without it, GDB works as usual, and `catch syscall` cannot name system calls. Point `-data-directory` at a copy of `share/gdb` from `build/gdb/install` to get them.
 
 ## Build it
 
@@ -128,6 +131,6 @@ The data directory (`show data-directory`) holds the system call tables for `cat
 ./build-gdb.sh [--prefix DIR]
 ```
 
-The source is `vendor/gdb`, a shallow checkout of the `gdb-18.1-release` tag. It holds GDB and the binutils from the same snapshot. The script fetches it, builds out of tree in `build/gdb/obj` and installs `gdb-pinesy` and `objcopy-pinesy` into `build/gdb/install/bin` (or `DIR/bin`). What it needs is in [build-macos.md](build-macos.md) and [build-linux.md](build-linux.md). On Linux it first checks that the system has all of it, and names the package of your distribution for each missing part. `./build-gdb.sh --check` runs only that check.
+The source is `vendor/gdb`, a shallow checkout of the `gdb-18.1-release` tag. It holds GDB and the binutils from the same snapshot. The script fetches it, builds out of tree in `build/gdb/obj` and installs `gdb-pinesy` and `objcopy-pinesy` into `build/gdb/install/bin` (or `DIR/bin`). What it needs is in [build-macos.md](build-macos.md), [build-linux.md](build-linux.md) and [build-windows.md](build-windows.md). On Linux and on Windows it first checks that the system has all of it, and names the package of your distribution, or of MSYS2, for each missing part. `./build-gdb.sh --check` runs only that check.
 
 To change the GDB version, move the `vendor/gdb` pin to another `gdb-*-release` tag, and change the `gdb-18.1.tar.xz` archive (its `url` and `sha256`) in `kde/flatpak/com.stalepixels.pinesy.kde.yml` and `gtk/flatpak/com.stalepixels.Pinesy.yml` to the same release. The manifests build `objcopy-pinesy` from `binutils-2.47.tar.xz`, because GDB's tarball has no `binutils` folder. When the pin moves, use the binutils release that is closest to it.

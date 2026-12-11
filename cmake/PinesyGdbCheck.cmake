@@ -1,5 +1,6 @@
-# Checks, before anything builds, that this Linux system has what
-# build-gdb.sh needs for gdb-pinesy and objcopy-pinesy. Run as a script:
+# Checks, before anything builds, that this Linux system, or MSYS2 on
+# Windows, has what build-gdb.sh needs for gdb-pinesy and objcopy-pinesy.
+# Run as a script:
 #
 #   cmake -DSOURCE=<vendor/gdb> [-DGMP_PREFIX=<dir>] [-DMPFR_PREFIX=<dir>]
 #         -P PinesyGdbCheck.cmake
@@ -14,6 +15,55 @@
 # system's are checked.
 
 cmake_minimum_required(VERSION 3.20)
+
+# Windows: MSYS2's UCRT64 environment, whose packages each part names.
+# The libraries are found with pkg-config.
+if(CMAKE_HOST_WIN32)
+	set(_prefix "mingw-w64-ucrt-x86_64-")
+	set(_programs "gcc|${_prefix}gcc" "g++|${_prefix}gcc" "make|make" "pkg-config|${_prefix}pkgconf")
+	if(NOT EXISTS "${SOURCE}/gdb/c-exp.c")
+		list(APPEND _programs "bison|bison")
+	endif()
+	if(NOT EXISTS "${SOURCE}/gdb/ada-lex.c")
+		list(APPEND _programs "flex|flex")
+	endif()
+	set(_missing "")
+	set(_packages "")
+	foreach(_entry IN LISTS _programs)
+		string(REPLACE "|" ";" _entry "${_entry}")
+		list(GET _entry 0 _program)
+		list(GET _entry 1 _package)
+		unset(_found CACHE)
+		find_program(_found NAMES ${_program})
+		if(NOT _found)
+			list(APPEND _missing "${_program}: ${_package}")
+			list(APPEND _packages "${_package}")
+		endif()
+	endforeach()
+	unset(_found CACHE)
+	find_program(_found NAMES pkg-config)
+	if(_found)
+		foreach(_entry IN ITEMS "gmp|${_prefix}gmp" "mpfr|${_prefix}mpfr" "expat|${_prefix}expat"
+				"zlib|${_prefix}zlib" "iconv|${_prefix}libiconv" "ncursesw|${_prefix}ncurses")
+			string(REPLACE "|" ";" _entry "${_entry}")
+			list(GET _entry 0 _module)
+			list(GET _entry 1 _package)
+			execute_process(COMMAND ${_found} --exists ${_module} RESULT_VARIABLE _result)
+			if(NOT _result EQUAL 0)
+				list(APPEND _missing "${_module} development files: ${_package}")
+				list(APPEND _packages "${_package}")
+			endif()
+		endforeach()
+	endif()
+	if(_missing)
+		list(REMOVE_DUPLICATES _packages)
+		list(JOIN _missing "\n  " _text)
+		list(JOIN _packages " " _list)
+		message(NOTICE "The debugger, gdb-pinesy, needs these MSYS2 packages:\n  ${_text}\n\n  pacman -S ${_list}")
+	endif()
+	return()
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/PinesyPackages.cmake")
 
 set(_missing "")

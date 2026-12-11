@@ -5,12 +5,13 @@ The Windows build makes, for 64-bit x86 Windows:
 - the engine, `mame/libmame_pinesy.dll`
 - `mame/build-win/pinesy-pi.exe`, the program that runs the nextpi card's Pi with QEMU
 - QEMU, `mame/build-win/qemu/qemu-system-arm.exe`
+- `gdb-pinesy.exe` and `objcopy-pinesy.exe`, in `build/gdb/install/bin` ([gdb.md](gdb.md))
 - the core, `build/core/libpinesy.dll`, and its tests
 - the app, in `build/windows/Pinesy` ([../windows/README.md](../windows/README.md))
 
 The engine has no joysticks on Windows.
 
-Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64. The app builds on Windows only.
+Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64. The app, `gdb-pinesy` and `objcopy-pinesy` build on Windows only.
 
 ## Build on Windows
 
@@ -21,8 +22,8 @@ Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64. The app bui
 - These packages:
 
   ```sh
-  pacman -S --needed diffutils git make unzip \
-      mingw-w64-ucrt-x86_64-{ccache,cmake,dtc,gcc,glib2,ninja,nsis,pkgconf,python,zlib}
+  pacman -S --needed bison diffutils flex git make unzip \
+      mingw-w64-ucrt-x86_64-{ccache,cmake,dtc,expat,gcc,glib2,gmp,libiconv,mpfr,ncurses,ninja,nsis,pkgconf,python,zlib}
   ```
 
 - For the app, the [.NET SDK](https://dotnet.microsoft.com/download) 10. `windows/build.sh` finds `dotnet` on the `PATH` or in `C:\dotnet`.
@@ -43,6 +44,16 @@ Before it builds anything, `build-mame.sh` checks that MSYS2 has what the build 
 
 `qemu-system-arm.exe` and `pinesy-pi.exe` load DLLs from MSYS2, so run them from the UCRT64 shell. The app carries its own copies.
 
+### Build gdb-pinesy and objcopy-pinesy
+
+```sh
+./build-gdb.sh
+```
+
+It checks first that MSYS2 has what GDB's build needs, and names the missing packages. It downloads GDB's source, about 100 MB, on the first build. [gdb.md](gdb.md) says what the two programs do.
+
+GDB's and binutils' own sources give compiler warnings with MinGW-w64's GCC: format strings with `%z` and `%l`, function casts in libiberty, deprecated expat calls. They are upstream's code, which the build does not change ([gdb.md](gdb.md)).
+
 ### Build the core and run its tests
 
 ```sh
@@ -53,7 +64,7 @@ ctest --test-dir build/core --output-on-failure
 
 ### Build the app
 
-After the engine and the core:
+After the engine, `gdb-pinesy` and the core:
 
 ```sh
 windows/build.sh
