@@ -2,7 +2,7 @@
 // copyright-holders:D. Rimron-Soutter
 //
 // The Windows shell: the common file dialogs, recent documents, the
-// clipboard and message boxes.
+// clipboard, message boxes, and the size a window opens at.
 //
 // The file dialogs are the system's own (IFileOpenDialog,
 // IFileSaveDialog), with named filters, as other Windows apps have. A
@@ -10,6 +10,7 @@
 // running while it is open.
 
 using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Pinesy.Native;
@@ -25,6 +26,23 @@ internal static class Shell
 	public static readonly Filter[] ConfigurationFilter = [new("Pinesy configurations", ["pinesy"])];
 
 	private static nint Handle(Window window) => WinRT.Interop.WindowNative.GetWindowHandle(window);
+
+	// A window's size as it opens: width x height at the window's scale,
+	// or less where the screen's work area is smaller, and moved where
+	// needed so the whole window is in the work area. A window that runs
+	// past the screen's edge has controls no one can click.
+	public static void OpenSize(Window window, double width, double height)
+	{
+		AppWindow appWindow = window.AppWindow;
+		double scale = Win32.GetDpiForWindow(Handle(window)) / 96.0;
+		Windows.Graphics.RectInt32 work = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+		int w = Math.Min((int)Math.Round(width * scale), work.Width);
+		int h = Math.Min((int)Math.Round(height * scale), work.Height);
+		Windows.Graphics.PointInt32 at = appWindow.Position;
+		int x = Math.Clamp(at.X, work.X, work.X + work.Width - w);
+		int y = Math.Clamp(at.Y, work.Y, work.Y + work.Height - h);
+		appWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, w, h));
+	}
 
 	public static Task<string?> PickFile(Window owner, string title, IReadOnlyList<Filter> filters) =>
 		RunDialog(Handle(owner), open: true, folder: false, title, filters, null);

@@ -12,6 +12,8 @@ The app calls two C interfaces: the core's, `../core/include/pinesy_core.h`, in 
 
 C# is the language because it is the main language of WinUI 3, and because a C interface is all it needs: the build needs the .NET SDK and nothing from Visual Studio. The Windows App SDK and Win2D come from NuGet.
 
+Every window but the machine window opens at a size of its own, or smaller where the screen's work area is smaller, and inside the work area (`Shell.OpenSize()`), so a click reaches every control on a 1024 x 768 screen. The machine window takes its size from the frame ("The machine window").
+
 ## The main loop
 
 `pinesy_run()` keeps MAME's main loop on the UI thread, as on the other platforms, and MAME calls the host's `pump` callback from its event processing and from the debugger's wait loop. `MachineLoop.cs` is the pump. It runs every waiting message, as the Windows App SDK's own loop does: the machine window takes its key messages first, then `ContentPreTranslateMessage()` gives XAML its keyboard accelerators and focus moves, then the message is translated and dispatched. The DispatcherQueue runs its work from these messages and allows a loop nested in another, so every window stays live while a machine runs. A run starts from the DispatcherQueue, after the click or key that asked for it has been handled.

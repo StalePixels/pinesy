@@ -75,7 +75,7 @@ internal sealed class ConfigurationWindow
 		m_app = app;
 		Window = new Window { ExtendsContentIntoTitleBar = true };
 		Window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
-		Window.AppWindow.Resize(new Windows.Graphics.SizeInt32(Scale(680), Scale(780)));
+		Shell.OpenSize(Window, 680, 780);
 		if (Window.AppWindow.Presenter is OverlappedPresenter presenter)
 		{
 			presenter.PreferredMinimumWidth = Scale(420);

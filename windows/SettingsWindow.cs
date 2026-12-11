@@ -27,8 +27,7 @@ internal sealed class SettingsWindow
 		m_app = app;
 		Window = new Window { Title = "Settings – Pinesy", ExtendsContentIntoTitleBar = true };
 		Window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
-		double scale = Win32.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(Window)) / 96.0;
-		Window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(820 * scale), (int)(600 * scale)));
+		Shell.OpenSize(Window, 820, 600);
 		Window.SystemBackdrop = new MicaBackdrop();
 		var titleBar = new TitleBar
 		{

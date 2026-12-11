@@ -41,8 +41,7 @@ internal sealed unsafe class ErrorViewer
 	{
 		m_window = new Window { Title = "Error Viewer – Pinesy", ExtendsContentIntoTitleBar = true };
 		m_window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
-		double scale = Win32.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(m_window)) / 96.0;
-		m_window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(760 * scale), (int)(480 * scale)));
+		Shell.OpenSize(m_window, 760, 480);
 		var titleBar = new TitleBar
 		{
 			Title = "Error Viewer",

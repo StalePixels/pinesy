@@ -34,8 +34,7 @@ internal sealed class RecentWindow
 		m_app = app;
 		Window = new Window { Title = "Recent Configurations – Pinesy", ExtendsContentIntoTitleBar = true };
 		Window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
-		double scale = Native.Win32.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(Window)) / 96.0;
-		Window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(600 * scale), (int)(460 * scale)));
+		Shell.OpenSize(Window, 600, 460);
 		Window.SystemBackdrop = new MicaBackdrop();
 
 		var titleBar = new TitleBar

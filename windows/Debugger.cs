@@ -145,8 +145,7 @@ internal abstract class DebuggerWindow
 		m_app = app;
 		Window = new Window { Title = title + " – Pinesy Debugger", ExtendsContentIntoTitleBar = true };
 		Window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
-		double scale = Win32.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(Window)) / 96.0;
-		Window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
+		Shell.OpenSize(Window, width, height);
 		Window.Closed += (_, _) =>
 		{
 			foreach (DebugView view in m_views)
