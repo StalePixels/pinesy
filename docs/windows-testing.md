@@ -10,7 +10,7 @@ Each track has its own folder on https://pinesy.zx.immo: `ci` gets a build of ev
 
 Run the setup program. It installs Pinesy for you alone and needs no administrator rights.
 
-The builds are not signed yet, so Windows warns about them:
+The builds are not signed, so Windows warns about them:
 
 - SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway.
 - Smart App Control, on a Windows 11 PC that has it turned on, can block the setup program and the app, with no way past it for one program. Test on a PC that has it off (Windows Security > App & browser control).
