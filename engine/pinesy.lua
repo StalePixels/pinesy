@@ -319,6 +319,7 @@ project ("osd_" .. _OPTIONS["osd"])
 			MAME_DIR .. "../engine/osd/hostwindows.cpp",
 			MAME_DIR .. "../engine/osd/linuxmain.cpp",
 			MAME_DIR .. "../engine/osd/windowsmodules.cpp",
+			MAME_DIR .. "../engine/osd/windowsxinput.cpp",
 		}
 	else
 		-- Linux leaves for the Cocoa OSD's platform calls and modules

@@ -27,7 +27,7 @@ The Linux OSD does not use MAME's SDL OSD, because SDL owns its windows and cann
 
 The Windows engine uses the same OSD, with `osd/hostwindows.cpp` as the host layer: MAME renders in software and passes each frame to the host's `frame` callback, as on Linux. `pinesy_key()` takes the scan code, with 0x100 added for an extended key. Sound goes through MAME's PortAudio module. `osd/pinesy.def` lists the DLL's exports, so a new function in `include/pinesy.h` goes there too.
 
-It has no joysticks (`osd/windowsmodules.cpp`).
+Joysticks are XInput controllers (`osd/windowsxinput.cpp`): the joystick provider `xinput`, and the default.
 
 ## The Pi
 
