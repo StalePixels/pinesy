@@ -8,9 +8,19 @@
 // command line, and the Debug menu (Run, the steps, Break, the resets).
 // The Windows menu opens memory, disassembly, log and points windows,
 // as many as are wanted. Every window closes with the machine.
+//
+// The windows' layout goes in MAME's debugger configuration, the
+// <debugger> element of the machine's .cfg file, as MAME's own debuggers
+// keep theirs: a <window> element for each window, with MAME's names
+// (src/osd/modules/debugger/xmlconfig.cpp). MAME saves it as the machine
+// exits, and the next run with the debugger opens the same windows, at
+// the same places and sizes, showing the same things.
 
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -27,6 +37,10 @@ internal static unsafe class Debugger
 	private static ConsoleWindow? s_console;
 	private static readonly List<DebuggerWindow> s_windows = [];
 	private static long s_lastUpdate;
+	// the saved layout, until the first stop opens its windows
+	private static XElement? s_layout;
+	// the text of the last layout given to the engine
+	private static nint s_savedText;
 
 	// The debugger's host, for every run that follows.
 	public static void Install(App app)
@@ -38,6 +52,8 @@ internal static unsafe class Debugger
 			Pump = &OnPump,
 			Update = &OnUpdate,
 			End = &OnEnd,
+			SaveLayout = &OnSaveLayout,
+			RestoreLayout = &OnRestoreLayout,
 		};
 		Engine.SetDebuggerHost(&host);
 	}
@@ -55,9 +71,25 @@ internal static unsafe class Debugger
 		{
 			if (s_console == null && s_app != null)
 			{
-				s_console = new ConsoleWindow(s_app);
+				XElement? layout = s_layout;
+				s_layout = null;
+				List<XElement> windows = layout?.Elements("window").ToList() ?? [];
+				s_console = new ConsoleWindow(s_app, windows.FirstOrDefault(w => DebuggerWindow.TypeOf(w) == ConsoleWindow.LayoutType));
 				Add(s_console);
 				s_console.Window.Closed += (_, _) => s_console = null;
+				foreach (XElement window in windows)
+				{
+					DebuggerWindow? opened = DebuggerWindow.TypeOf(window) switch
+					{
+						MemoryWindow.LayoutType => new MemoryWindow(s_app, window),
+						DisassemblyWindow.LayoutType => new DisassemblyWindow(s_app, window),
+						LogWindow.LayoutType => new LogWindow(s_app, window),
+						PointsWindow.LayoutType => new PointsWindow(s_app, window),
+						_ => null,
+					};
+					if (opened != null)
+						Add(opened);
+				}
 			}
 			foreach (DebuggerWindow window in s_windows)
 				window.Stopped();
@@ -113,10 +145,55 @@ internal static unsafe class Debugger
 				window.CloseWithMachine();
 			s_windows.Clear();
 			s_console = null;
+			s_layout = null;
 		}
 		catch (Exception e)
 		{
 			Program.Fail(e);
+		}
+	}
+
+	// The saved layout, as MAME's configuration holds it: the windows open
+	// at the first stop.
+	[UnmanagedCallersOnly]
+	private static void OnRestoreLayout(void* context, byte* xml)
+	{
+		try
+		{
+			s_layout = null;
+			string? text = Marshal.PtrToStringUTF8((nint)xml);
+			if (!string.IsNullOrEmpty(text))
+				s_layout = XDocument.Parse(text).Root;
+		}
+		catch (XmlException)
+		{
+			s_layout = null;   // a layout that cannot be read opens the console alone
+		}
+		catch (Exception e)
+		{
+			Program.Fail(e);
+		}
+	}
+
+	// The open windows' layout, the console first, for MAME to save.
+	[UnmanagedCallersOnly]
+	private static byte* OnSaveLayout(void* context)
+	{
+		try
+		{
+			var layout = new XElement("debugger");
+			IEnumerable<DebuggerWindow> windows = s_windows.OrderBy(w => w is ConsoleWindow ? 0 : 1);
+			foreach (DebuggerWindow window in windows)
+				layout.Add(window.Save());
+			if (s_savedText != 0)
+				Marshal.FreeCoTaskMem(s_savedText);
+			s_savedText = Marshal.StringToCoTaskMemUTF8(layout.ToString(SaveOptions.DisableFormatting));
+			return (byte*)s_savedText;
+		}
+		catch (Exception e)
+		{
+			Program.Fail(e);
+			return null;
 		}
 	}
 
@@ -136,13 +213,19 @@ internal abstract class DebuggerWindow
 {
 	protected readonly App m_app;
 	protected readonly List<DebugView> m_views = [];
+	private readonly XElement? m_layout;
 	private bool m_closing;
 
 	public Window Window { get; }
 
-	protected DebuggerWindow(App app, string title, int width, int height)
+	// MAME's number for the kind of window (xmlconfig.h), in the layout.
+	protected abstract int Type { get; }
+
+	// A window as the layout had it, or a new one with layout null.
+	protected DebuggerWindow(App app, string title, int width, int height, XElement? layout)
 	{
 		m_app = app;
+		m_layout = layout;
 		Window = new Window { Title = title + " – Pinesy Debugger", ExtendsContentIntoTitleBar = true };
 		Window.AppWindow.SetIcon(Path.Combine(Core.ProgramFolder, "Assets", "Pinesy.ico"));
 		Shell.OpenSize(Window, width, height);
@@ -183,7 +266,61 @@ internal abstract class DebuggerWindow
 		root.Children.Add(content);
 		Window.Content = root;
 		Window.SetTitleBar(titleBar);
+		if (m_layout != null)
+			Place(m_layout);
 		Window.Activate();
+		if (m_layout != null)
+			Restore(m_layout);
+	}
+
+	//------------------------------------------------------------
+	//  The layout
+	//------------------------------------------------------------
+
+	public static int TypeOf(XElement window) => Number(window, "type") ?? 0;
+
+	protected static int? Number(XElement element, string name) =>
+		int.TryParse((string?)element.Attribute(name), out int value) ? value : null;
+
+	// The window's element in the layout.
+	public XElement Save()
+	{
+		var element = new XElement("window", new XAttribute("type", Type));
+		if (Window.AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+		{
+			element.Add(new XAttribute("position_x", Window.AppWindow.Position.X),
+				new XAttribute("position_y", Window.AppWindow.Position.Y),
+				new XAttribute("size_x", Window.AppWindow.Size.Width),
+				new XAttribute("size_y", Window.AppWindow.Size.Height));
+		}
+		SaveDetails(element);
+		return element;
+	}
+
+	// The window's place and size from the layout, kept inside the work
+	// area of the screen it was on, which can have changed since.
+	private void Place(XElement element)
+	{
+		if (Number(element, "position_x") is not int x || Number(element, "position_y") is not int y
+				|| Number(element, "size_x") is not int width || Number(element, "size_y") is not int height
+				|| width <= 0 || height <= 0)
+			return;
+		var saved = new Windows.Graphics.RectInt32(x, y, width, height);
+		Windows.Graphics.RectInt32 work = DisplayArea.GetFromRect(saved, DisplayAreaFallback.Nearest).WorkArea;
+		width = Math.Min(width, work.Width);
+		height = Math.Min(height, work.Height);
+		x = Math.Clamp(x, work.X, work.X + work.Width - width);
+		y = Math.Clamp(y, work.Y, work.Y + work.Height - height);
+		Window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, width, height));
+	}
+
+	// What the window shows, besides its place: in the layout, and back.
+	protected virtual void SaveDetails(XElement element)
+	{
+	}
+
+	protected virtual void Restore(XElement element)
+	{
 	}
 
 	// A CPU stopped.
@@ -221,10 +358,10 @@ internal abstract class DebuggerWindow
 	protected MenuBarItem WindowsMenu()
 	{
 		var menu = new MenuBarItem { Title = "Windows" };
-		menu.Items.Add(Item("New Memory Window", () => Debugger.Add(new MemoryWindow(m_app)), VirtualKey.M, VirtualKeyModifiers.Control));
-		menu.Items.Add(Item("New Disassembly Window", () => Debugger.Add(new DisassemblyWindow(m_app)), VirtualKey.D, VirtualKeyModifiers.Control));
-		menu.Items.Add(Item("New Error Log Window", () => Debugger.Add(new LogWindow(m_app)), VirtualKey.L, VirtualKeyModifiers.Control));
-		menu.Items.Add(Item("New Points Window", () => Debugger.Add(new PointsWindow(m_app)), VirtualKey.B, VirtualKeyModifiers.Control));
+		menu.Items.Add(Item("New Memory Window", () => Debugger.Add(new MemoryWindow(m_app, null)), VirtualKey.M, VirtualKeyModifiers.Control));
+		menu.Items.Add(Item("New Disassembly Window", () => Debugger.Add(new DisassemblyWindow(m_app, null)), VirtualKey.D, VirtualKeyModifiers.Control));
+		menu.Items.Add(Item("New Error Log Window", () => Debugger.Add(new LogWindow(m_app, null)), VirtualKey.L, VirtualKeyModifiers.Control));
+		menu.Items.Add(Item("New Points Window", () => Debugger.Add(new PointsWindow(m_app, null)), VirtualKey.B, VirtualKeyModifiers.Control));
 		return menu;
 	}
 
@@ -255,21 +392,47 @@ internal abstract class DebuggerWindow
 		return box;
 	}
 
-	// An expression box: Enter sets the view's address expression.
+	// An expression box: Enter sets the view's address expression. The
+	// expression the view has is the box's Tag.
 	protected static TextBox ExpressionBox(DebugView view, string start)
 	{
 		var box = new TextBox { Text = start, MinWidth = 200, Margin = new Thickness(4), PlaceholderText = "Address" };
 		box.KeyDown += (_, e) =>
 		{
-			if (e.Key != VirtualKey.Enter || view.Handle == 0)
+			if (e.Key != VirtualKey.Enter)
 				return;
-			Engine.DebugViewSetExpression(view.Handle, box.Text);
-			view.Refresh();
+			SetExpression(view, box, box.Text);
 			e.Handled = true;
 		};
-		if (view.Handle != 0)
-			Engine.DebugViewSetExpression(view.Handle, start);
+		SetExpression(view, box, start);
 		return box;
+	}
+
+	protected static void SetExpression(DebugView view, TextBox box, string expression)
+	{
+		box.Text = expression;
+		box.Tag = expression;
+		if (view.Handle == 0)
+			return;
+		Engine.DebugViewSetExpression(view.Handle, expression);
+		view.Refresh();
+	}
+
+	protected static void SaveExpression(XElement element, TextBox box) =>
+		element.Add(new XElement("expression", (string?)box.Tag ?? box.Text));
+
+	protected static void RestoreExpression(XElement element, DebugView view, TextBox box)
+	{
+		// MAME's configuration files put an element's text on a line of its own
+		if (element.Element("expression")?.Value.Trim() is string expression && expression.Length > 0)
+			SetExpression(view, box, expression);
+	}
+
+	// A source list's choice from the layout, when the list has it.
+	protected static void RestoreSource(ComboBox box, int? index)
+	{
+		if (index is int i && i >= 0 && i < box.Items.Count)
+			box.SelectedIndex = i;
 	}
 }
 
@@ -284,7 +447,10 @@ internal sealed class ConsoleWindow : DebuggerWindow
 	private readonly List<string> m_history = [];
 	private int m_historyIndex;
 
-	public ConsoleWindow(App app) : base(app, "Debugger", 1000, 720)
+	public const int LayoutType = 1;
+	protected override int Type => LayoutType;
+
+	public ConsoleWindow(App app, XElement? layout) : base(app, "Debugger", 1000, 720, layout)
 	{
 		m_state = View(Engine.DebugState);
 		m_disassembly = View(Engine.DebugDisassembly);
@@ -338,6 +504,26 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 		Build("Debugger", grid, menuBar);
 		m_command.Focus(FocusState.Programmatic);
+	}
+
+	// The commands run before, oldest first, as MAME's debuggers keep them.
+	// MAME's configuration files put each on a line of its own, indented.
+	protected override void SaveDetails(XElement element) =>
+		element.Add(new XElement("history", m_history.Select(command => new XElement("item", command))));
+
+	protected override void Restore(XElement element)
+	{
+		m_history.Clear();
+		foreach (XElement item in element.Element("history")?.Elements("item") ?? [])
+		{
+			string command = item.Value.Trim();
+			if (command.Length > 0)
+			{
+				m_history.Remove(command);
+				m_history.Add(command);
+			}
+		}
+		m_historyIndex = m_history.Count;
 	}
 
 	public override void Stopped()
@@ -395,25 +581,35 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 internal sealed class MemoryWindow : DebuggerWindow
 {
-	public MemoryWindow(App app) : base(app, "Memory", 720, 520)
+	// MAME's data formats for 1, 2, 4 and 8 hex bytes per chunk
+	private static readonly int[] s_formats = [1, 2, 4, 8];
+
+	private readonly DebugView m_view;
+	private readonly ComboBox m_source;
+	private readonly TextBox m_expression;
+	private readonly ComboBox m_format;
+
+	public const int LayoutType = 2;
+	protected override int Type => LayoutType;
+
+	public MemoryWindow(App app, XElement? layout) : base(app, "Memory", 720, 520, layout)
 	{
-		DebugView view = View(Engine.DebugMemory);
+		DebugView view = m_view = View(Engine.DebugMemory);
 		Engine.DebugViewSetSourceForCpu(view.Handle);
-		var format = new ComboBox { Margin = new Thickness(4) };
-		int[] formats = [1, 2, 4, 8];
-		foreach (int bytes in formats)
+		var format = m_format = new ComboBox { Margin = new Thickness(4) };
+		foreach (int bytes in s_formats)
 			format.Items.Add($"{bytes}-byte chunks");
 		format.SelectedIndex = 0;
 		format.SelectionChanged += (_, _) =>
 		{
 			if (view.Handle == 0 || format.SelectedIndex < 0)
 				return;
-			Engine.DebugViewSetMemory(view.Handle, formats[format.SelectedIndex], 16 / formats[format.SelectedIndex], 0, 0);
+			Engine.DebugViewSetMemory(view.Handle, s_formats[format.SelectedIndex], 16 / s_formats[format.SelectedIndex], 0, 0);
 			view.Refresh();
 		};
 		var bar = new StackPanel { Orientation = Orientation.Horizontal };
-		bar.Children.Add(SourceList(view));
-		bar.Children.Add(ExpressionBox(view, "0"));
+		bar.Children.Add(m_source = SourceList(view));
+		bar.Children.Add(m_expression = ExpressionBox(view, "0"));
 		bar.Children.Add(format);
 		var menuBar = new MenuBar();
 		menuBar.Items.Add(WindowsMenu());
@@ -422,15 +618,43 @@ internal sealed class MemoryWindow : DebuggerWindow
 		top.Children.Add(bar);
 		Build("Memory", Framed(view), top);
 	}
+
+	protected override void SaveDetails(XElement element)
+	{
+		int bytes = s_formats[Math.Max(0, m_format.SelectedIndex)];
+		element.Add(new XAttribute("memoryregion", m_source.SelectedIndex),
+			new XAttribute("dataformat", bytes),
+			new XAttribute("rowchunks", 16 / bytes),
+			new XAttribute("reverse", 0),
+			new XAttribute("addressmode", 0));
+		SaveExpression(element, m_expression);
+	}
+
+	protected override void Restore(XElement element)
+	{
+		RestoreSource(m_source, Number(element, "memoryregion"));
+		int format = Array.IndexOf(s_formats, Number(element, "dataformat") ?? 0);
+		if (format >= 0)
+			m_format.SelectedIndex = format;
+		RestoreExpression(element, m_view, m_expression);
+	}
 }
 
 internal sealed class DisassemblyWindow : DebuggerWindow
 {
-	public DisassemblyWindow(App app) : base(app, "Disassembly", 720, 520)
+	private readonly DebugView m_view;
+	private readonly ComboBox m_source;
+	private readonly TextBox m_expression;
+	private readonly ComboBox m_column;
+
+	public const int LayoutType = 3;
+	protected override int Type => LayoutType;
+
+	public DisassemblyWindow(App app, XElement? layout) : base(app, "Disassembly", 720, 520, layout)
 	{
-		DebugView view = View(Engine.DebugDisassembly);
+		DebugView view = m_view = View(Engine.DebugDisassembly);
 		Engine.DebugViewSetSourceForCpu(view.Handle);
-		var column = new ComboBox { Margin = new Thickness(4) };
+		var column = m_column = new ComboBox { Margin = new Thickness(4) };
 		foreach (string name in new[] { "No right column", "Raw opcodes", "Decrypted opcodes", "Comments" })
 			column.Items.Add(name);
 		column.SelectedIndex = 1;
@@ -442,8 +666,8 @@ internal sealed class DisassemblyWindow : DebuggerWindow
 			view.Refresh();
 		};
 		var bar = new StackPanel { Orientation = Orientation.Horizontal };
-		bar.Children.Add(SourceList(view));
-		bar.Children.Add(ExpressionBox(view, "curpc"));
+		bar.Children.Add(m_source = SourceList(view));
+		bar.Children.Add(m_expression = ExpressionBox(view, "curpc"));
 		bar.Children.Add(column);
 		var menuBar = new MenuBar();
 		menuBar.Items.Add(WindowsMenu());
@@ -452,11 +676,28 @@ internal sealed class DisassemblyWindow : DebuggerWindow
 		top.Children.Add(bar);
 		Build("Disassembly", Framed(view), top);
 	}
+
+	protected override void SaveDetails(XElement element)
+	{
+		element.Add(new XAttribute("cpu", m_source.SelectedIndex), new XAttribute("rightbar", m_column.SelectedIndex));
+		SaveExpression(element, m_expression);
+	}
+
+	protected override void Restore(XElement element)
+	{
+		RestoreSource(m_source, Number(element, "cpu"));
+		if (Number(element, "rightbar") is int column && column >= 0 && column < m_column.Items.Count)
+			m_column.SelectedIndex = column;
+		RestoreExpression(element, m_view, m_expression);
+	}
 }
 
 internal sealed class LogWindow : DebuggerWindow
 {
-	public LogWindow(App app) : base(app, "Error Log", 720, 420)
+	public const int LayoutType = 4;
+	protected override int Type => LayoutType;
+
+	public LogWindow(App app, XElement? layout) : base(app, "Error Log", 720, 420, layout)
 	{
 		var menuBar = new MenuBar();
 		menuBar.Items.Add(WindowsMenu());
@@ -468,11 +709,16 @@ internal sealed class LogWindow : DebuggerWindow
 // each.
 internal sealed class PointsWindow : DebuggerWindow
 {
-	public PointsWindow(App app) : base(app, "Points", 720, 420)
+	private readonly TabView m_tabs;
+
+	public const int LayoutType = 5;
+	protected override int Type => LayoutType;
+
+	public PointsWindow(App app, XElement? layout) : base(app, "Points", 720, 420, layout)
 	{
 		// The tabs are only the strip; the views fill a grid below it, as
 		// a tab's own content is only as tall as it asks to be.
-		var tabs = new TabView { IsAddTabButtonVisible = false, CanReorderTabs = false };
+		var tabs = m_tabs = new TabView { IsAddTabButtonVisible = false, CanReorderTabs = false };
 		var views = new Grid();
 		(int type, string name)[] kinds =
 		[
@@ -500,5 +746,16 @@ internal sealed class PointsWindow : DebuggerWindow
 		top.Children.Add(menuBar);
 		top.Children.Add(tabs);
 		Build("Points", views, top);
+	}
+
+	// The tab shown: 0 breakpoints, 1 watchpoints, 2 registerpoints, 3
+	// exception points, as MAME numbers them.
+	protected override void SaveDetails(XElement element) =>
+		element.Add(new XAttribute("bwtype", Math.Max(0, m_tabs.SelectedIndex)));
+
+	protected override void Restore(XElement element)
+	{
+		if (Number(element, "bwtype") is int type && type >= 0 && type < m_tabs.TabItems.Count)
+			m_tabs.SelectedIndex = type;
 	}
 }

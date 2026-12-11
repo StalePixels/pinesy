@@ -16,6 +16,12 @@
 //  DEBUG_WINDOWS. In a run with -debug and no debugger host it
 //  is not supported, and MAME picks another debugger.
 //
+//  The host's window layout goes in MAME's debugger
+//  configuration, as XML text both ways: MAME loads the
+//  configuration before the first stop, and the host gets the
+//  layout at that stop; MAME saves it as the machine exits,
+//  while the windows are still open.
+//
 //  While a CPU is stopped, MAME calls wait_for_debugger again
 //  and again. The first call of a stop tells the host; each call
 //  runs the host's events, then waits for more for up to 10 ms,
@@ -37,10 +43,15 @@
 #include "modules/debugger/debug_module.h"
 #include "modules/lib/osdobj_common.h"
 
+#include "config.h"
+#include "ioprocsvec.h"
+#include "xmlfile.h"
+
 #include <cstring>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <windows.h>
 
@@ -91,6 +102,10 @@ public:
 		s_machine = &machine;
 		m_first = true;
 		m_in_stop = false;
+		m_layout.clear();
+		machine.configuration().config_register("debugger",
+				configuration_manager::load_delegate(&debug_host::configuration_load, this),
+				configuration_manager::save_delegate(&debug_host::configuration_save, this));
 	}
 
 	virtual void wait_for_debugger(device_t &device, bool firststop) override
@@ -101,6 +116,9 @@ public:
 		{
 			m_in_stop = true;
 			s_machine->debugger().console().set_visible_cpu(&device);
+			if (m_first && !m_layout.empty() && s_host.restore_layout)
+				s_host.restore_layout(s_host.context, m_layout.c_str());
+			m_layout.clear();
 			if (s_host.stop)
 				s_host.stop(s_host.context, std::exchange(m_first, false) ? 1 : 0);
 		}
@@ -121,8 +139,39 @@ public:
 	}
 
 private:
+	// The <debugger> element of the system's configuration file, as XML
+	// text, kept for the first stop.
+	void configuration_load(config_type which_type, config_level level, util::xml::data_node const *parentnode)
+	{
+		if ((which_type != config_type::SYSTEM) || !parentnode)
+			return;
+		util::xml::file::ptr const file = util::xml::file::create();
+		parentnode->copy_into(*file);
+		std::vector<char> text;
+		util::vector_read_write_adapter<char> stream(text);
+		if (file->write(stream))
+			m_layout.assign(text.begin(), text.end());
+	}
+
+	// The host's layout, as the children of the <debugger> element.
+	void configuration_save(config_type which_type, util::xml::data_node *parentnode)
+	{
+		if ((which_type != config_type::SYSTEM) || !parentnode || !s_host.save_layout)
+			return;
+		char const *const text = s_host.save_layout(s_host.context);
+		if (!text || !*text)
+			return;
+		util::xml::file::ptr const file = util::xml::file::string_read(text, nullptr);
+		util::xml::data_node const *const debugger = file ? file->get_child("debugger") : nullptr;
+		if (!debugger)
+			return;
+		for (util::xml::data_node const *node = debugger->get_first_child(); node; node = node->get_next_sibling())
+			node->copy_into(*parentnode);
+	}
+
 	bool m_first = true;     // the machine's first stop is still to come
 	bool m_in_stop = false;  // the host knows of the stop that runs
+	std::string m_layout;    // the saved layout, until the first stop
 };
 
 } // anonymous namespace

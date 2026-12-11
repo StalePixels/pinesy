@@ -42,6 +42,8 @@ internal unsafe struct PinesyDebuggerHost
 	public delegate* unmanaged<void*, void> Update;
 	public delegate* unmanaged<void*, void> End;
 	public void* Context;
+	public delegate* unmanaged<void*, byte*> SaveLayout;
+	public delegate* unmanaged<void*, byte*, void> RestoreLayout;
 }
 
 internal static unsafe partial class Engine

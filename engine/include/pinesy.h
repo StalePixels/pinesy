@@ -302,6 +302,18 @@ typedef struct pinesy_debugger_host
 	pinesy_pump_fn end;
 
 	void *context;
+
+	// The windows' layout, kept in MAME's debugger configuration (the
+	// <debugger> element of the machine's .cfg file) as MAME's own
+	// debuggers keep theirs: XML text, a <debugger> element with a
+	// <window> element for each window, with MAME's names for the
+	// elements and attributes (src/osd/modules/debugger/xmlconfig.cpp).
+	// save_layout gives the host's layout as UTF-8, when MAME saves the
+	// configuration; the text stays valid until the next call, and null
+	// or "" saves none. restore_layout gives the host the saved layout,
+	// before the machine's first stop. Either may be null.
+	const char *(*save_layout)(void *context);
+	void (*restore_layout)(void *context, const char *xml);
 } pinesy_debugger_host;
 
 // Sets the debugger's host for the runs that follow, or none (null).
