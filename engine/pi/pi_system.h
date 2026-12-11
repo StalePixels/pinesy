@@ -74,11 +74,6 @@ bool uart_open();
 size_t uart_send(uint8_t const *data, size_t length);
 size_t uart_receive(uint8_t *data, size_t length);
 
-#if !defined(_WIN32)
-// The UART's file descriptor, or -1.
-int uart_fd();
-#endif
-
 // A file open for reading that holds data, which must stay as it is until
 // the file is closed; null when it cannot be made.
 FILE *memory_file(void *data, size_t size);

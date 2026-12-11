@@ -64,12 +64,6 @@ bool pinesy_pi_uart_open();
 size_t pinesy_pi_uart_send(uint8_t const *data, size_t length);
 size_t pinesy_pi_uart_receive(uint8_t *data, size_t length);
 
-#if !defined(_WIN32)
-// This end of the Pi's UART as a file descriptor, or -1, for a nextpi
-// card that reads and writes it itself. Only macOS and Linux have it.
-int pinesy_pi_uart();
-#endif
-
 // A file open for reading that holds data (fmemopen(), where the system
 // has it), for libraries that read a FILE. data must stay as it is until
 // the file is closed. Null when it cannot be made.

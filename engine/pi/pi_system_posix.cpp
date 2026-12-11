@@ -305,12 +305,6 @@ void close_links()
 }
 
 
-int uart_fd()
-{
-	return s_uart;
-}
-
-
 bool uart_open()
 {
 	return s_uart >= 0;

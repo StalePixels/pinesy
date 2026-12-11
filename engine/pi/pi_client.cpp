@@ -205,14 +205,6 @@ std::string const &pinesy_pi_image()
 }
 
 
-#if !defined(_WIN32)
-int pinesy_pi_uart()
-{
-	return pi_system::uart_fd();
-}
-#endif
-
-
 bool pinesy_pi_uart_open()
 {
 	return pi_system::uart_open();
