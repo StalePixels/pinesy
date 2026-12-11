@@ -32,6 +32,7 @@ internal struct pinesy_debug_view_layout_t
 	public int column, row;
 	public int cursor_column, cursor_row;
 	public int cursor_visible;
+	public int cursor_supported;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -125,6 +126,9 @@ internal static unsafe partial class Engine
 
 	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_layout")]
 	public static partial void DebugViewLayout(nint view, out pinesy_debug_view_layout_t layout);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_cursor")]
+	public static partial void DebugViewSetCursor(nint view, int visible, int column, int row);
 
 	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_data")]
 	public static partial byte* DebugViewData(nint view);

@@ -256,6 +256,15 @@ extern "C" void pinesy_debug_view_layout(pinesy_debug_view *view, pinesy_debug_v
 	layout->cursor_column = cursor.x;
 	layout->cursor_row = cursor.y;
 	layout->cursor_visible = (v.cursor_supported() && v.cursor_visible()) ? 1 : 0;
+	layout->cursor_supported = v.cursor_supported() ? 1 : 0;
+}
+
+extern "C" void pinesy_debug_view_set_cursor(pinesy_debug_view *view, int visible, int column, int row)
+{
+	if (!view || !view->view || !view->view->cursor_supported())
+		return;
+	view->view->set_cursor_visible(visible != 0);
+	view->view->set_cursor_position(debug_view_xy(column, row));
 }
 
 extern "C" const unsigned char *pinesy_debug_view_data(pinesy_debug_view *view)

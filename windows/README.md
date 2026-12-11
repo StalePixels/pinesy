@@ -77,7 +77,7 @@ Run with Debugger, with "Debugger windows" in Settings, opens MAME's debugger in
 
 A click selects in a view, and the arrow keys, Page Up, Page Down, Home and End move in it. The colours follow the app's theme. Every debugger window closes with its machine.
 
-The windows' layout goes in MAME's debugger configuration, the `<debugger>` element of the machine's `.cfg` file, as MAME's own debuggers keep theirs. The engine hands it to the app as XML text, with MAME's element and attribute names (`save_layout` and `restore_layout` in `pinesy_debugger_host`). MAME saves it when the machine exits: a `<window>` element for each open window, with its place and size, the console's commands, a memory window's memory space, address and chunk size, a disassembly window's CPU, address and right column, and the points window's tab. At the machine's first stop the next run opens the same windows, each inside the work area of the screen it was on.
+The windows' layout goes in MAME's debugger configuration, the `<debugger>` element of the machine's `.cfg` file, as MAME's own debuggers keep theirs. The engine hands it to the app as XML text, with MAME's element and attribute names (`save_layout` and `restore_layout` in `pinesy_debugger_host`). MAME saves it when the machine exits: a `<window>` element for each open window, with its place and size, the console's commands, a memory window's memory space, address and chunk size, a disassembly window's CPU, address and right column, the points window's tab, and the cursor of every view that has one (the console's disassembly, and the memory and disassembly windows). At the machine's first stop the next run opens the same windows, each inside the work area of the screen it was on.
 
 ## The Pi
 

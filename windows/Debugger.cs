@@ -270,7 +270,10 @@ internal abstract class DebuggerWindow
 			Place(m_layout);
 		Window.Activate();
 		if (m_layout != null)
+		{
 			Restore(m_layout);
+			SelectionView?.RestoreSelection(m_layout);
+		}
 	}
 
 	//------------------------------------------------------------
@@ -294,6 +297,7 @@ internal abstract class DebuggerWindow
 				new XAttribute("size_y", Window.AppWindow.Size.Height));
 		}
 		SaveDetails(element);
+		SelectionView?.SaveSelection(element);
 		return element;
 	}
 
@@ -313,6 +317,9 @@ internal abstract class DebuggerWindow
 		y = Math.Clamp(y, work.Y, work.Y + work.Height - height);
 		Window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, width, height));
 	}
+
+	// The view whose cursor the layout keeps, as MAME's own debuggers do.
+	protected virtual DebugView? SelectionView => null;
 
 	// What the window shows, besides its place: in the layout, and back.
 	protected virtual void SaveDetails(XElement element)
@@ -449,6 +456,7 @@ internal sealed class ConsoleWindow : DebuggerWindow
 
 	public const int LayoutType = 1;
 	protected override int Type => LayoutType;
+	protected override DebugView SelectionView => m_disassembly;
 
 	public ConsoleWindow(App app, XElement? layout) : base(app, "Debugger", 1000, 720, layout)
 	{
@@ -591,6 +599,7 @@ internal sealed class MemoryWindow : DebuggerWindow
 
 	public const int LayoutType = 2;
 	protected override int Type => LayoutType;
+	protected override DebugView SelectionView => m_view;
 
 	public MemoryWindow(App app, XElement? layout) : base(app, "Memory", 720, 520, layout)
 	{
@@ -649,6 +658,7 @@ internal sealed class DisassemblyWindow : DebuggerWindow
 
 	public const int LayoutType = 3;
 	protected override int Type => LayoutType;
+	protected override DebugView SelectionView => m_view;
 
 	public DisassemblyWindow(App app, XElement? layout) : base(app, "Disassembly", 720, 520, layout)
 	{
@@ -694,14 +704,17 @@ internal sealed class DisassemblyWindow : DebuggerWindow
 
 internal sealed class LogWindow : DebuggerWindow
 {
+	private readonly DebugView m_view;
+
 	public const int LayoutType = 4;
 	protected override int Type => LayoutType;
+	protected override DebugView SelectionView => m_view;
 
 	public LogWindow(App app, XElement? layout) : base(app, "Error Log", 720, 420, layout)
 	{
 		var menuBar = new MenuBar();
 		menuBar.Items.Add(WindowsMenu());
-		Build("Error Log", Framed(View(Engine.DebugLog)), menuBar);
+		Build("Error Log", Framed(m_view = View(Engine.DebugLog)), menuBar);
 	}
 }
 
@@ -713,6 +726,7 @@ internal sealed class PointsWindow : DebuggerWindow
 
 	public const int LayoutType = 5;
 	protected override int Type => LayoutType;
+	protected override DebugView? SelectionView => m_tabs.SelectedIndex >= 0 && m_tabs.SelectedIndex < m_views.Count ? m_views[m_tabs.SelectedIndex] : null;
 
 	public PointsWindow(App app, XElement? layout) : base(app, "Points", 720, 420, layout)
 	{

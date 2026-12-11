@@ -361,7 +361,8 @@ void pinesy_set_debugger_host(const pinesy_debugger_host *host);
 typedef struct pinesy_debug_view pinesy_debug_view;
 
 // Where a view is: its whole size, the part shown and where it is, and
-// the cursor, in characters.
+// the cursor, in characters. cursor_visible is 1 only in a view that has
+// a cursor (cursor_supported).
 typedef struct pinesy_debug_view_layout_t
 {
 	int total_columns, total_rows;
@@ -369,6 +370,7 @@ typedef struct pinesy_debug_view_layout_t
 	int column, row;
 	int cursor_column, cursor_row;
 	int cursor_visible;
+	int cursor_supported;
 } pinesy_debug_view_layout_t;
 
 // Makes a view of a kind (PINESY_DEBUG_*). changed is called, on the main
@@ -384,6 +386,10 @@ void pinesy_debug_view_destroy(pinesy_debug_view *view);
 void pinesy_debug_view_set_size(pinesy_debug_view *view, int columns, int rows);
 void pinesy_debug_view_set_position(pinesy_debug_view *view, int column, int row);
 void pinesy_debug_view_layout(pinesy_debug_view *view, pinesy_debug_view_layout_t *layout);
+
+// The cursor of a view that has one: shown or not, and where, in
+// characters of the whole view. A view with no cursor ignores it.
+void pinesy_debug_view_set_cursor(pinesy_debug_view *view, int visible, int column, int row);
 
 // The characters shown: columns x rows pairs of bytes, a character
 // (Latin-1) then its attributes (PINESY_DEBUG_CHANGED...), row by row.

@@ -8,6 +8,7 @@
 // the app's theme, light or dark.
 
 using System.Runtime.InteropServices;
+using System.Xml.Linq;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI;
@@ -109,6 +110,34 @@ internal sealed unsafe class DebugView : Grid, IDisposable
 		SetBar(m_horizontal, layout.total_columns, layout.columns, layout.column);
 		m_scrolling = false;
 		m_canvas.Invalidate();
+	}
+
+	// The cursor of a view that has one, in the layout, with MAME's names:
+	// <selection visible start_x start_y>, as MAME's own debuggers keep it.
+	public void SaveSelection(XElement element)
+	{
+		if (m_view == 0)
+			return;
+		Engine.DebugViewLayout(m_view, out pinesy_debug_view_layout_t layout);
+		if (layout.cursor_supported == 0)
+			return;
+		element.Add(new XElement("selection",
+			new XAttribute("visible", layout.cursor_visible),
+			new XAttribute("start_x", layout.cursor_column),
+			new XAttribute("start_y", layout.cursor_row)));
+	}
+
+	public void RestoreSelection(XElement element)
+	{
+		if (m_view == 0 || element.Element("selection") is not XElement selection)
+			return;
+		Engine.DebugViewLayout(m_view, out pinesy_debug_view_layout_t layout);
+		if (layout.cursor_supported == 0)
+			return;
+		static int Read(XElement e, string name, int value) => int.TryParse((string?)e.Attribute(name), out int read) ? read : value;
+		Engine.DebugViewSetCursor(m_view, Read(selection, "visible", layout.cursor_visible),
+			Read(selection, "start_x", layout.cursor_column), Read(selection, "start_y", layout.cursor_row));
+		Refresh();
 	}
 
 	private static void SetBar(ScrollBar bar, int total, int shown, int position)

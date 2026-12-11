@@ -30,6 +30,7 @@ EXPORTS
 	pinesy_debug_view_set_size
 	pinesy_debug_view_set_position
 	pinesy_debug_view_layout
+	pinesy_debug_view_set_cursor
 	pinesy_debug_view_data
 	pinesy_debug_view_char
 	pinesy_debug_view_click
