@@ -45,7 +45,7 @@ The macOS engine has MAME's Cocoa debugger. On Linux, a build without debugger w
 
 On Windows the host app draws the debugger's windows: `osd/debughost.cpp` is the debugger module `windows`, in the place of MAME's Win32 debugger, which needs the Windows OSD's build. It hands each stop to the host, and `include/pinesy.h` gives the host MAME's debug views and the debugger's commands through C calls, so the debugger can be drawn by a host in any language. It keeps the host's window layout in MAME's debugger configuration, as XML text that the host writes and reads.
 
-The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. MAME's Qt debugger, which the KDE app uses, is the reference: the GTK debugger and the Windows app's debugger follow its menus, options, keys and saved configuration.
+The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. MAME's Qt debugger, which the KDE app uses, is the reference: the GTK debugger and the Windows app's debugger follow its menus, options, keys and saved configuration. The Qt debugger saves the docks shown in its console as Qt's own window state, `qtwindowstate`; the GTK debugger and the Windows app save them as `pinesyprocessordock` and `pinesydasmdock`, attributes of Pinesy's own, so a configuration means the same to both.
 
 ## Machine descriptions
 

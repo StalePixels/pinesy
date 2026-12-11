@@ -16,6 +16,11 @@ namespace osd::debugger::gtk {
 
 namespace {
 
+// The docks shown go in attributes of Pinesy's own, which the Windows app
+// also uses, as the Qt debugger keeps its docks in "qtwindowstate".
+char const ATTR_PROCESSOR_DOCK[] = "pinesyprocessordock";
+char const ATTR_DASM_DOCK[] = "pinesydasmdock";
+
 struct mount_request
 {
 	std::weak_ptr<main_window *> alive;
@@ -109,7 +114,7 @@ main_window::main_window(debugger_gtk &debugger, window_gtk *parent) :
 	m_proc_view->set_focusable(false);
 	m_proc_view->set_margins(4, 0, 4, 2);
 	gtk_widget_set_size_request(m_proc_view->widget(), 150, 300);
-	add_toggle_action(
+	m_processor_dock_act = add_toggle_action(
 			"dock-processor",
 			true,
 			[this] (bool visible) { gtk_widget_set_visible(m_proc_view->widget(), visible ? TRUE : FALSE); });
@@ -124,7 +129,7 @@ main_window::main_window(debugger_gtk &debugger, window_gtk *parent) :
 	// Force a recompute of the disassembly region
 	m_dasm_view->view<debug_view_disasm>()->set_expression("curpc");
 
-	add_toggle_action(
+	m_dasm_dock_act = add_toggle_action(
 			"dock-dasm",
 			true,
 			[this] (bool visible) { gtk_widget_set_visible(m_dasm_view->widget(), visible ? TRUE : FALSE); });
@@ -188,6 +193,9 @@ void main_window::restore_configuration(util::xml::data_node const &node)
 	if ((DASM_RIGHTCOL_RAW == rightbar) || (DASM_RIGHTCOL_ENCRYPTED == rightbar) || (DASM_RIGHTCOL_COMMENTS == rightbar))
 		trigger_radio(m_right_bar_group, rightbar);
 
+	set_toggle_checked(m_processor_dock_act, node.get_attribute_int(ATTR_PROCESSOR_DOCK, toggle_state(m_processor_dock_act) ? 1 : 0) != 0);
+	set_toggle_checked(m_dasm_dock_act, node.get_attribute_int(ATTR_DASM_DOCK, toggle_state(m_dasm_dock_act) ? 1 : 0) != 0);
+
 	m_dasm_view->restore_configuration_from_node(node);
 	m_input_history.restore_configuration_from_node(node);
 }
@@ -201,6 +209,8 @@ void main_window::save_configuration_to_node(util::xml::data_node &node)
 
 	debug_view_disasm &dasmview = *m_dasm_view->view<debug_view_disasm>();
 	node.set_attribute_int(ATTR_WINDOW_DISASSEMBLY_RIGHT_COLUMN, dasmview.right_column());
+	node.set_attribute_int(ATTR_PROCESSOR_DOCK, toggle_state(m_processor_dock_act) ? 1 : 0);
+	node.set_attribute_int(ATTR_DASM_DOCK, toggle_state(m_dasm_dock_act) ? 1 : 0);
 
 	m_dasm_view->save_configuration_to_node(node);
 	m_input_history.save_configuration_to_node(node);

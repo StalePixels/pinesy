@@ -330,11 +330,17 @@ int window_gtk::radio_state(GSimpleAction *action)
 // QAction::setChecked semantics: a change runs the toggle handler
 void window_gtk::set_toggle_checked(GSimpleAction *action, bool value)
 {
-	GVariant *const state = g_action_get_state(G_ACTION(action));
-	bool const current = g_variant_get_boolean(state);
-	g_variant_unref(state);
-	if (current != value)
+	if (toggle_state(action) != value)
 		g_action_activate(G_ACTION(action), nullptr);
+}
+
+
+bool window_gtk::toggle_state(GSimpleAction *action)
+{
+	GVariant *const state = g_action_get_state(G_ACTION(action));
+	bool const value = g_variant_get_boolean(state);
+	g_variant_unref(state);
+	return value;
 }
 
 

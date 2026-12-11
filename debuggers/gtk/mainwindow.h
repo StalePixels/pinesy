@@ -78,6 +78,8 @@ private:
 	GSimpleAction *m_breakpoint_enable_act;
 	GSimpleAction *m_run_to_cursor_act;
 	GSimpleAction *m_right_bar_group;
+	GSimpleAction *m_processor_dock_act;
+	GSimpleAction *m_dasm_dock_act;
 	std::string m_breakpoint_toggle_text;
 	std::string m_breakpoint_enable_text;
 

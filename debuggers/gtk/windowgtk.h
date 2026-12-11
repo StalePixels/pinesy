@@ -107,6 +107,7 @@ protected:
 	static void set_radio_checked(GSimpleAction *action, int value);
 	static int radio_state(GSimpleAction *action);
 	static void set_toggle_checked(GSimpleAction *action, bool value);
+	static bool toggle_state(GSimpleAction *action);
 	static std::string escape_mnemonic(std::string_view label);
 
 	debugger_gtk &m_debugger;
