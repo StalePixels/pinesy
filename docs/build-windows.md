@@ -9,8 +9,6 @@ The Windows build makes, for 64-bit x86 Windows:
 - the core, `build/core/libpinesy.dll`, and its tests
 - the app, in `build/windows/Pinesy` ([../windows/README.md](../windows/README.md))
 
-The engine has no joysticks on Windows.
-
 Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64. The app, `gdb-pinesy` and `objcopy-pinesy` build on Windows only.
 
 ## Build on Windows

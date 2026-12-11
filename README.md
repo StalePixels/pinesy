@@ -15,9 +15,10 @@ Every app is a native shell on one common core. The core holds every rule the ap
 - `app`: the macOS app, in SwiftUI. Its README describes what every app does. See [app/README.md](app/README.md).
 - `gtk`: the GNOME app, in GTK 4 and libadwaita. See [gtk/README.md](gtk/README.md).
 - `kde`: the KDE Plasma app, in Qt 6 and Kirigami. See [kde/README.md](kde/README.md).
+- `windows`: the Windows app, in WinUI 3 and C#. See [windows/README.md](windows/README.md).
 - `debuggers/gtk`: MAME's debugger windows for the GNOME app.
 
-Each app follows its own desktop's guidelines: Apple's Human Interface Guidelines, the GNOME HIG and the KDE HIG.
+Each app follows its own desktop's guidelines: Apple's Human Interface Guidelines, the GNOME HIG, the KDE HIG and Microsoft's Windows app design guidelines.
 
 ## Get the source
 

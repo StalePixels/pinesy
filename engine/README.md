@@ -12,7 +12,7 @@ The OSD is the Cocoa OSD (`src/osd/mac`) with its window layer replaced. The Coc
 
 ## The main loop
 
-MAME keeps its own main loop on the main thread, so its debugger works as it does in MAME. On Linux, MAME calls the host's `pump` callback from its event processing and from the debugger's wait loop, and the front end runs its toolkit's events there: `g_main_context_iteration` on GTK, `QCoreApplication::processEvents` on Qt. On macOS the OSD runs AppKit's events itself.
+MAME keeps its own main loop on the main thread, so its debugger works as it does in MAME. On Linux and Windows, MAME calls the host's `pump` callback from its event processing and from the debugger's wait loop, and the front end runs its toolkit's events there: `g_main_context_iteration` on GTK, `QCoreApplication::processEvents` on Qt, and the Windows app's message loop (`../windows/MachineLoop.cs`). On macOS the OSD runs AppKit's events itself.
 
 ## Linux
 
@@ -45,7 +45,7 @@ The macOS engine has MAME's Cocoa debugger. On Linux, a build without debugger w
 
 On Windows the host app draws the debugger's windows: `osd/debughost.cpp` is the debugger module `windows`, in the place of MAME's Win32 debugger, which needs the Windows OSD's build. It hands each stop to the host, and `include/pinesy.h` gives the host MAME's debug views and the debugger's commands through C calls, so the debugger can be drawn by a host in any language. It keeps the host's window layout in MAME's debugger configuration, as XML text that the host writes and reads.
 
-The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. New debugger features go into the GTK debugger first, then into the Qt and Cocoa debuggers.
+The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. New debugger features go into the GTK debugger first, then into the Qt and Cocoa debuggers and the Windows app's debugger.
 
 ## Machine descriptions
 
