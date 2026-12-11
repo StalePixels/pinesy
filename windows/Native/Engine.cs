@@ -36,6 +36,26 @@ internal struct pinesy_debug_view_layout_t
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct pinesy_debug_memory_t
+{
+	public int format;
+	public int chunks_per_row;
+	public int reverse;
+	public int physical;
+	public int radix;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct pinesy_debug_cursor_t
+{
+	public int visible;
+	public uint address;
+	public int visible_cpu;
+	public int breakpoint;
+	public int breakpoint_enabled;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal unsafe struct PinesyDebuggerHost
 {
 	public delegate* unmanaged<void*, int, void> Stop;
@@ -156,6 +176,51 @@ internal static unsafe partial class Engine
 
 	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_memory")]
 	public static partial void DebugViewSetMemory(nint view, int format, int chunksPerRow, int reverse, int physical);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_expression")]
+	public static partial void DebugViewExpression(nint view, delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_memory")]
+	public static partial void DebugViewMemory(nint view, out pinesy_debug_memory_t memory);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_address_radix")]
+	public static partial void DebugViewSetAddressRadix(nint view, int radix);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_memory_last_pc")]
+	public static partial int DebugViewMemoryLastPc(nint view, delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_source_for_space", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial int DebugViewSourceForSpace(nint view, string tag, int space);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_cursor")]
+	public static partial int DebugViewCursor(nint view, out pinesy_debug_cursor_t cursor);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_toggle_breakpoint")]
+	public static partial int DebugViewToggleBreakpoint(nint view);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_enable_breakpoint")]
+	public static partial int DebugViewEnableBreakpoint(nint view);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_run_to_cursor")]
+	public static partial int DebugViewRunToCursor(nint view);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_font")]
+	public static partial double DebugFont(delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_images")]
+	public static partial void DebugImages(delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_image_mount", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial int DebugImageMount(int index, string file);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_image_unmount")]
+	public static partial int DebugImageUnmount(int index);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_devices")]
+	public static partial void DebugDevices(delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_device", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial void DebugDevice(string tag, delegate* unmanaged<void*, byte*, void> fn, void* context);
 
 	[LibraryImport(Library, EntryPoint = "pinesy_debug_command", StringMarshalling = StringMarshalling.Utf8)]
 	public static partial int DebugCommand(string command);

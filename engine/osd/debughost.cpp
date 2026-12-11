@@ -38,6 +38,7 @@
 #include "debug/debugvw.h"
 #include "debug/dvdisasm.h"
 #include "debug/dvmemory.h"
+#include "debug/points.h"
 
 #include "modules/osdmodule.h"
 #include "modules/debugger/debug_module.h"
@@ -187,6 +188,20 @@ MODULE_DEFINITION(DEBUG_WINDOWS, osd::debug_host)
 
 namespace {
 
+// text as a JSON string, quoted; control characters are left out
+void json_string(std::string &json, std::string_view text)
+{
+	json += '"';
+	for (char c : text)
+	{
+		if ((c == '"') || (c == '\\'))
+			json += '\\';
+		if (static_cast<unsigned char>(c) >= 0x20)
+			json += c;
+	}
+	json += '"';
+}
+
 void view_changed(debug_view &view, void *data)
 {
 	auto *const handle = static_cast<pinesy_debug_view *>(data);
@@ -285,7 +300,7 @@ extern "C" void pinesy_debug_view_char(pinesy_debug_view *view, int character)
 extern "C" void pinesy_debug_view_click(pinesy_debug_view *view, int button, int column, int row)
 {
 	if (view && view->view)
-		view->view->process_click(button, debug_view_xy(column, row));
+		view->view->process_click(button + DCK_LEFT_CLICK, debug_view_xy(column, row));   // DCK_LEFT_CLICK, DCK_RIGHT_CLICK, DCK_MIDDLE_CLICK
 }
 
 extern "C" int pinesy_debug_view_sources(pinesy_debug_view *view, pinesy_text_fn fn, void *context)
@@ -300,15 +315,7 @@ extern "C" int pinesy_debug_view_sources(pinesy_debug_view *view, pinesy_text_fn
 		if (v.source(i) == v.source())
 			current = int(i);
 		json += i ? "," : "";
-		json += '"';
-		for (char c : std::string_view(v.source(i)->name()))
-		{
-			if ((c == '"') || (c == '\\'))
-				json += '\\';
-			if (static_cast<unsigned char>(c) >= 0x20)
-				json += c;
-		}
-		json += '"';
+		json_string(json, v.source(i)->name());
 	}
 	json += "]";
 	if (fn)
@@ -367,6 +374,190 @@ extern "C" void pinesy_debug_view_set_memory(pinesy_debug_view *view, int format
 	memory.set_physical(physical != 0);
 }
 
+namespace {
+
+debug_view_memory *memory_debug_view(pinesy_debug_view *view)
+{
+	return (view && view->view && (view->view->type() == DVT_MEMORY)) ? &downcast<debug_view_memory &>(*view->view) : nullptr;
+}
+
+debug_view_disasm *disassembly_debug_view(pinesy_debug_view *view)
+{
+	return (view && view->view && (view->view->type() == DVT_DISASSEMBLY)) ? &downcast<debug_view_disasm &>(*view->view) : nullptr;
+}
+
+} // anonymous namespace
+
+extern "C" void pinesy_debug_view_expression(pinesy_debug_view *view, pinesy_text_fn fn, void *context)
+{
+	std::string expression;
+	if (debug_view_disasm *const disasm = disassembly_debug_view(view))
+		expression = disasm->expression();
+	else if (debug_view_memory *const memory = memory_debug_view(view))
+		expression = memory->expression();
+	if (fn)
+		fn(context, expression.c_str());
+}
+
+extern "C" void pinesy_debug_view_memory(pinesy_debug_view *view, pinesy_debug_memory_t *memory)
+{
+	if (!memory)
+		return;
+	std::memset(memory, 0, sizeof(*memory));
+	debug_view_memory *const m = memory_debug_view(view);
+	if (!m)
+		return;
+	memory->format = int(m->get_data_format());
+	memory->chunks_per_row = int(m->chunks_per_row());
+	memory->reverse = m->reverse() ? 1 : 0;
+	memory->physical = m->physical() ? 1 : 0;
+	memory->radix = m->address_radix();
+}
+
+extern "C" void pinesy_debug_view_set_address_radix(pinesy_debug_view *view, int radix)
+{
+	if (debug_view_memory *const m = memory_debug_view(view))
+		m->set_address_radix(radix);
+}
+
+// as MAME's Qt debugger finds it for its memory view's context menu
+extern "C" int pinesy_debug_view_memory_last_pc(pinesy_debug_view *view, pinesy_text_fn fn, void *context)
+{
+	debug_view_memory *const m = memory_debug_view(view);
+	if (!m || !m->cursor_visible())
+		return -1;
+	auto const &source = downcast<debug_view_memory_source const &>(*m->source());
+	auto const [mintf, spacenum] = source.space();
+	if (!mintf)
+		return -1;
+
+	int known = 0;
+	std::string text;
+	address_space_config const *const config = mintf->logical_space_config(spacenum);
+	offs_t const address = config->byte2addr(m->addressAtCursorPosition(m->cursor_position()));
+	offs_t a = address & config->logaddrmask();
+	address_space *tspace;
+	if (!mintf->translate(spacenum, device_memory_interface::TR_READ, a, tspace))
+	{
+		text = "Bad address";
+	}
+	else
+	{
+		u64 value = tspace->unmap();
+		auto dis = tspace->device().machine().disable_side_effects();
+		switch (tspace->data_width())
+		{
+		case  8: value = tspace->read_byte(a);            break;
+		case 16: value = tspace->read_word_unaligned(a);  break;
+		case 32: value = tspace->read_dword_unaligned(a); break;
+		case 64: value = tspace->read_qword_unaligned(a); break;
+		}
+		offs_t const pc = source.device()->debug()->track_mem_pc_from_space_address_data(tspace->spacenum(), address, value);
+		if (pc != offs_t(-1))
+		{
+			text = util::string_format(tspace->is_octal() ? "Address %2o written at PC=%2o" : "Address %2x written at PC=%2x", address, pc);
+			known = 1;
+		}
+		else
+		{
+			text = "Unknown PC";
+		}
+	}
+	if (fn)
+		fn(context, text.c_str());
+	return known;
+}
+
+extern "C" int pinesy_debug_view_source_for_space(pinesy_debug_view *view, const char *tag, int space)
+{
+	debug_view_memory *const m = memory_debug_view(view);
+	device_t *const device = (m && s_machine && tag) ? s_machine->root_device().subdevice(tag) : nullptr;
+	device_memory_interface *memory;
+	if (!device || !device->interface(memory) || !memory->has_space(space))
+		return -1;
+	address_space &target = memory->space(space);
+	int index = 0;
+	for (auto const &source : m->source_list())
+	{
+		auto const [mintf, spacenum] = downcast<debug_view_memory_source const &>(*source).space();
+		if (mintf && (&mintf->space(spacenum) == &target))
+			return index;
+		index++;
+	}
+	return -1;
+}
+
+extern "C" int pinesy_debug_view_cursor(pinesy_debug_view *view, pinesy_debug_cursor_t *cursor)
+{
+	if (!cursor)
+		return 0;
+	std::memset(cursor, 0, sizeof(*cursor));
+	cursor->breakpoint = -1;
+	debug_view_disasm *const disasm = disassembly_debug_view(view);
+	if (!disasm)
+		return 0;
+	if (!disasm->cursor_visible() || !disasm->source())
+		return 1;
+	device_t *const device = disasm->source()->device();
+	cursor->visible = 1;
+	cursor->address = disasm->selected_address();
+	cursor->visible_cpu = (s_machine && (s_machine->debugger().console().get_visible_cpu() == device)) ? 1 : 0;
+	if (debug_breakpoint const *const bp = device->debug()->breakpoint_find(cursor->address))
+	{
+		cursor->breakpoint = bp->index();
+		cursor->breakpoint_enabled = bp->enabled() ? 1 : 0;
+	}
+	return 1;
+}
+
+extern "C" int pinesy_debug_view_toggle_breakpoint(pinesy_debug_view *view)
+{
+	debug_view_disasm *const disasm = disassembly_debug_view(view);
+	if (!s_machine || !disasm || !disasm->cursor_visible())
+		return 0;
+	offs_t const address = disasm->selected_address();
+	device_debug *const cpuinfo = disasm->source()->device()->debug();
+	if (debug_breakpoint const *const bp = cpuinfo->breakpoint_find(address))
+	{
+		int const index = bp->index();
+		cpuinfo->breakpoint_clear(index);
+		s_machine->debugger().console().printf("Breakpoint %X cleared\n", index);
+	}
+	else
+	{
+		int const index = cpuinfo->breakpoint_set(address);
+		s_machine->debugger().console().printf("Breakpoint %X set\n", index);
+	}
+	s_machine->debug_view().update_all();
+	s_machine->debugger().refresh_display();
+	return 1;
+}
+
+extern "C" int pinesy_debug_view_enable_breakpoint(pinesy_debug_view *view)
+{
+	debug_view_disasm *const disasm = disassembly_debug_view(view);
+	if (!s_machine || !disasm || !disasm->cursor_visible())
+		return 0;
+	device_debug *const cpuinfo = disasm->source()->device()->debug();
+	if (debug_breakpoint const *const bp = cpuinfo->breakpoint_find(disasm->selected_address()))
+	{
+		cpuinfo->breakpoint_enable(bp->index(), !bp->enabled());
+		s_machine->debugger().console().printf("Breakpoint %X %s\n", u32(bp->index()), bp->enabled() ? "enabled" : "disabled");
+		s_machine->debug_view().update_all();
+		s_machine->debugger().refresh_display();
+	}
+	return 1;
+}
+
+extern "C" int pinesy_debug_view_run_to_cursor(pinesy_debug_view *view)
+{
+	debug_view_disasm *const disasm = disassembly_debug_view(view);
+	if (!disasm || !disasm->cursor_visible())
+		return 0;
+	disasm->source()->device()->debug()->go(disasm->selected_address());
+	return 1;
+}
+
 extern "C" int pinesy_debug_command(const char *command)
 {
 	if (!s_machine || !command)
@@ -393,4 +584,152 @@ extern "C" void pinesy_debug_cpu_name(pinesy_text_fn fn, void *context)
 	std::string const name = cpu ? std::string(cpu->tag()) : std::string();
 	if (fn)
 		fn(context, name.c_str());
+}
+
+extern "C" double pinesy_debug_font(pinesy_text_fn fn, void *context)
+{
+	if (!s_machine)
+	{
+		if (fn)
+			fn(context, OSDOPTVAL_AUTO);
+		return 0.0;
+	}
+	osd_options const &options = downcast<osd_options const &>(s_machine->options());
+	if (fn)
+		fn(context, options.debugger_font());
+	return options.debugger_font_size();
+}
+
+extern "C" void pinesy_debug_images(pinesy_text_fn fn, void *context)
+{
+	std::string json = "[";
+	if (s_machine)
+	{
+		for (device_image_interface &image : image_interface_enumerator(s_machine->root_device()))
+		{
+			json += (json.size() > 1) ? ",{\"name\":" : "{\"name\":";
+			json_string(json, image.device().name());
+			json += ",\"file\":";
+			if (image.exists())
+				json_string(json, image.filename());
+			else
+				json += "null";
+			json += "}";
+		}
+	}
+	json += "]";
+	if (fn)
+		fn(context, json.c_str());
+}
+
+extern "C" int pinesy_debug_image_mount(int index, const char *file)
+{
+	if (!s_machine)
+		return 0;
+	device_image_interface *const image = image_interface_enumerator(s_machine->root_device()).byindex(index);
+	if (!image)
+	{
+		s_machine->debugger().console().printf("Something is wrong with the mount menu.\n");
+		return 0;
+	}
+	std::string const filename = file ? file : "";
+	auto [error, message] = image->load(filename);
+	if (error)
+	{
+		s_machine->debugger().console().printf("Image could not be mounted: %s\n", !message.empty() ? message : error.message());
+		return 0;
+	}
+	s_machine->debugger().console().printf("Image %s mounted successfully.\n", filename);
+	return 1;
+}
+
+extern "C" int pinesy_debug_image_unmount(int index)
+{
+	if (!s_machine)
+		return 0;
+	device_image_interface *const image = image_interface_enumerator(s_machine->root_device()).byindex(index);
+	if (!image)
+		return 0;
+	image->unload();
+	s_machine->debugger().console().printf("Image successfully unmounted.\n");
+	return 1;
+}
+
+namespace {
+
+void device_json(std::string &json, device_t &device)
+{
+	json += "{\"tag\":";
+	json_string(json, device.tag());
+	json += ",\"basetag\":";
+	json_string(json, device.basetag());
+	json += ",\"name\":";
+	json_string(json, device.name());
+	json += ",\"children\":[";
+	bool first = true;
+	for (device_t &child : device.subdevices())
+	{
+		json += first ? "" : ",";
+		first = false;
+		device_json(json, child);
+	}
+	json += "]}";
+}
+
+} // anonymous namespace
+
+extern "C" void pinesy_debug_devices(pinesy_text_fn fn, void *context)
+{
+	std::string json = "{}";
+	if (s_machine)
+	{
+		json.clear();
+		device_json(json, s_machine->root_device());
+	}
+	if (fn)
+		fn(context, json.c_str());
+}
+
+extern "C" void pinesy_debug_device(const char *tag, pinesy_text_fn fn, void *context)
+{
+	std::string json = "{}";
+	if (s_machine)
+	{
+		device_t *device = tag ? s_machine->root_device().subdevice(tag) : nullptr;
+		if (!device)
+			device = &s_machine->root_device();
+		json = "{\"tag\":";
+		json_string(json, device->tag());
+		json += ",\"name\":";
+		json_string(json, device->name());
+		json += ",\"shortname\":";
+		json_string(json, device->shortname());
+		json += ",\"interfaces\":[";
+		for (device_interface *intf = device->interfaces().first(); intf; intf = intf->interface_next())
+		{
+			json += (json.back() == '[') ? "" : ",";
+			json_string(json, intf->interface_type());
+		}
+		json += "],\"spaces\":[";
+		device_memory_interface *memory;
+		if (device->interface(memory))
+		{
+			for (int i = 0; i < memory->max_space_count(); i++)
+			{
+				if (!memory->has_space(i))
+					continue;
+				address_space &space = memory->space(i);
+				json += (json.back() == '[') ? "{\"index\":" : ",{\"index\":";
+				json += std::to_string(space.spacenum());
+				json += ",\"name\":";
+				json_string(json, space.name());
+				json += util::string_format(",\"data_width\":%d,\"address_width\":%d,\"address_shift\":%d,\"alignment\":%d,\"endianness\":\"%s\"}",
+						space.data_width(), space.addr_width(), space.addr_shift(), space.alignment(),
+						(space.endianness() == ENDIANNESS_BIG) ? "big" : "little");
+			}
+		}
+		json += "]}";
+	}
+	if (fn)
+		fn(context, json.c_str());
 }

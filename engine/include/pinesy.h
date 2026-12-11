@@ -396,8 +396,8 @@ void pinesy_debug_view_set_cursor(pinesy_debug_view *view, int visible, int colu
 // Valid until the next call for the view.
 const unsigned char *pinesy_debug_view_data(pinesy_debug_view *view);
 
-// A key (a character, or PINESY_DEBUG_KEY_*), and a click, button 0 the
-// left, at a character of the part shown.
+// A key (a character, or PINESY_DEBUG_KEY_*), and a click at a character
+// of the part shown: button 0 the left, 1 the right, 2 the middle.
 void pinesy_debug_view_char(pinesy_debug_view *view, int character);
 void pinesy_debug_view_click(pinesy_debug_view *view, int button, int column, int row);
 
@@ -424,6 +424,59 @@ void pinesy_debug_view_set_disassembly(pinesy_debug_view *view, int right_column
 // addresses.
 void pinesy_debug_view_set_memory(pinesy_debug_view *view, int format, int chunks_per_row, int reverse, int physical);
 
+// The expression a disassembly or memory view has, as it was set.
+void pinesy_debug_view_expression(pinesy_debug_view *view, pinesy_text_fn fn, void *context);
+
+// A memory view's layout, as pinesy_debug_view_set_memory() sets it, and
+// the radix of its addresses: 16, 10 or 8. A new source sets the format,
+// the chunks per row and the radix to the source's own.
+typedef struct pinesy_debug_memory_t
+{
+	int format;
+	int chunks_per_row;
+	int reverse;
+	int physical;
+	int radix;
+} pinesy_debug_memory_t;
+
+void pinesy_debug_view_memory(pinesy_debug_view *view, pinesy_debug_memory_t *memory);
+void pinesy_debug_view_set_address_radix(pinesy_debug_view *view, int radix);
+
+// The last PC known to have written the memory at a memory view's cursor,
+// as text for a menu: "Address 4000 written at PC=1234" (in octal for an
+// octal space) and 1, or "Unknown PC" or "Bad address" and 0. Returns -1,
+// and gives no text, when the cursor is hidden or the source is not an
+// address space.
+int pinesy_debug_view_memory_last_pc(pinesy_debug_view *view, pinesy_text_fn fn, void *context);
+
+// The source index of a memory view for an address space of a device, by
+// the device's tag and the space's number; -1 when the view has none.
+int pinesy_debug_view_source_for_space(pinesy_debug_view *view, const char *tag, int space);
+
+// A disassembly view's cursor: whether the view shows it, the address of
+// its line, whether the view shows the CPU the debugger shows, and the
+// breakpoint at that address on the view's CPU, by index, or -1.
+typedef struct pinesy_debug_cursor_t
+{
+	int visible;
+	unsigned int address;
+	int visible_cpu;
+	int breakpoint;
+	int breakpoint_enabled;
+} pinesy_debug_cursor_t;
+
+// Returns 1 for a disassembly view, 0, with every field 0 and breakpoint
+// -1, for any other.
+int pinesy_debug_view_cursor(pinesy_debug_view *view, pinesy_debug_cursor_t *cursor);
+
+// At the cursor of a disassembly view, on the view's CPU, as MAME's
+// disassembly windows do: sets a breakpoint, or clears the one there;
+// enables or disables the one there; runs the CPU to the address. Each
+// says what it did in the console. Returns 1 when the cursor is shown.
+int pinesy_debug_view_toggle_breakpoint(pinesy_debug_view *view);
+int pinesy_debug_view_enable_breakpoint(pinesy_debug_view *view);
+int pinesy_debug_view_run_to_cursor(pinesy_debug_view *view);
+
 // Runs a debugger console command, as typed in the console (go, step,
 // bpset 1234). Its output goes to the console view. Returns 0, or -1
 // when MAME rejects it.
@@ -437,6 +490,34 @@ int pinesy_debug_stopped(void);
 
 // The tag of the CPU the debugger shows, such as ":maincpu".
 void pinesy_debug_cpu_name(pinesy_text_fn fn, void *context);
+
+// MAME's -debugger_font, the font of the debug views: fn gets its name,
+// "auto" when the host chooses. Returns -debugger_font_size, in points,
+// 0 or less when the host chooses.
+double pinesy_debug_font(pinesy_text_fn fn, void *context);
+
+// The machine's media devices, as a JSON array: for each, name (the
+// device's name) and file (the file it has, or null). A device's index in
+// the array is its index for the calls below.
+void pinesy_debug_images(pinesy_text_fn fn, void *context);
+
+// Mounts a file in a media device, or unmounts the device's file. Each
+// says in the console whether it worked, as MAME's debuggers do. Return 1
+// when it did.
+int pinesy_debug_image_mount(int index, const char *file);
+int pinesy_debug_image_unmount(int index);
+
+// The machine's devices, as one JSON object for the root device: tag,
+// basetag, name, and children, an array of the same for each device it
+// owns.
+void pinesy_debug_devices(pinesy_text_fn fn, void *context);
+
+// A device, by tag, as one JSON object: tag, name, shortname, interfaces
+// (an array of names), and spaces, an array with an object for each of
+// its address spaces: index, name, data_width, address_width,
+// address_shift, alignment and endianness ("big" or "little"). The root
+// device when the machine has no device with that tag.
+void pinesy_debug_device(const char *tag, pinesy_text_fn fn, void *context);
 
 // 1 when pinesy_run() with this command line would start a machine, and
 // so make a window unless -video is none; 0 when it would not: a MAME

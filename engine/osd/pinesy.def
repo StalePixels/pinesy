@@ -40,7 +40,22 @@ EXPORTS
 	pinesy_debug_view_set_expression
 	pinesy_debug_view_set_disassembly
 	pinesy_debug_view_set_memory
+	pinesy_debug_view_expression
+	pinesy_debug_view_memory
+	pinesy_debug_view_set_address_radix
+	pinesy_debug_view_memory_last_pc
+	pinesy_debug_view_source_for_space
+	pinesy_debug_view_cursor
+	pinesy_debug_view_toggle_breakpoint
+	pinesy_debug_view_enable_breakpoint
+	pinesy_debug_view_run_to_cursor
 	pinesy_debug_command
 	pinesy_debug_break
 	pinesy_debug_stopped
 	pinesy_debug_cpu_name
+	pinesy_debug_font
+	pinesy_debug_images
+	pinesy_debug_image_mount
+	pinesy_debug_image_unmount
+	pinesy_debug_devices
+	pinesy_debug_device

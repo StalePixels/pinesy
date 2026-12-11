@@ -204,6 +204,16 @@ internal static class Shell
 		Clipboard.SetContent(package);
 	}
 
+	public static bool HasText() => Clipboard.GetContent().Contains(StandardDataFormats.Text);
+
+	// The clipboard's text, when it has some, to an action on this thread.
+	public static async void PasteText(Action<string> action)
+	{
+		DataPackageView content = Clipboard.GetContent();
+		if (content.Contains(StandardDataFormats.Text))
+			action(await content.GetTextAsync());
+	}
+
 	public static void MessageBox(string heading, string body) => MessageBoxW(0, body, heading, 0x30 /* MB_ICONWARNING */);
 
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
