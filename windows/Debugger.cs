@@ -459,7 +459,9 @@ internal sealed class LogWindow : DebuggerWindow
 {
 	public LogWindow(App app) : base(app, "Error Log", 720, 420)
 	{
-		Build("Error Log", Framed(View(Engine.DebugLog)));
+		var menuBar = new MenuBar();
+		menuBar.Items.Add(WindowsMenu());
+		Build("Error Log", Framed(View(Engine.DebugLog)), menuBar);
 	}
 }
 
@@ -469,7 +471,10 @@ internal sealed class PointsWindow : DebuggerWindow
 {
 	public PointsWindow(App app) : base(app, "Points", 720, 420)
 	{
+		// The tabs are only the strip; the views fill a grid below it, as
+		// a tab's own content is only as tall as it asks to be.
 		var tabs = new TabView { IsAddTabButtonVisible = false, CanReorderTabs = false };
+		var views = new Grid();
 		(int type, string name)[] kinds =
 		[
 			(Engine.DebugBreakpoints, "Breakpoints"),
@@ -478,8 +483,23 @@ internal sealed class PointsWindow : DebuggerWindow
 			(Engine.DebugExceptionPoints, "Exception points"),
 		];
 		foreach ((int type, string name) in kinds)
-			tabs.TabItems.Add(new TabViewItem { Header = name, IsClosable = false, Content = Framed(View(type)) });
+		{
+			tabs.TabItems.Add(new TabViewItem { Header = name, IsClosable = false });
+			Border view = Framed(View(type));
+			view.Visibility = views.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+			views.Children.Add(view);
+		}
+		tabs.SelectionChanged += (_, _) =>
+		{
+			for (int i = 0; i < views.Children.Count; i++)
+				views.Children[i].Visibility = i == tabs.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+		};
 		tabs.SelectedIndex = 0;
-		Build("Points", tabs);
+		var menuBar = new MenuBar();
+		menuBar.Items.Add(WindowsMenu());
+		var top = new StackPanel();
+		top.Children.Add(menuBar);
+		top.Children.Add(tabs);
+		Build("Points", views, top);
 	}
 }
