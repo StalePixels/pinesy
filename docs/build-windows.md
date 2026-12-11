@@ -22,7 +22,7 @@ Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64. The app bui
 
   ```sh
   pacman -S --needed diffutils git make unzip \
-      mingw-w64-ucrt-x86_64-{ccache,cmake,dtc,gcc,glib2,ninja,pkgconf,python,zlib}
+      mingw-w64-ucrt-x86_64-{ccache,cmake,dtc,gcc,glib2,ninja,nsis,pkgconf,python,zlib}
   ```
 
 - For the app, the [.NET SDK](https://dotnet.microsoft.com/download) 10. `windows/build.sh` finds `dotnet` on the `PATH` or in `C:\dotnet`.
@@ -60,6 +60,14 @@ windows/build.sh
 ```
 
 It checks first for what it needs and names what is missing. The app is in `build/windows/Pinesy`; run `Pinesy.exe`, or `Pinesy.com` for headless mode from a shell.
+
+### Make the installer
+
+```sh
+windows/package.sh <version>
+```
+
+It makes `build/windows/Pinesy-<version>-setup.exe` with NSIS (`pacman -S mingw-w64-ucrt-x86_64-nsis`). [../windows/README.md](../windows/README.md) says what it installs, and how it is signed.
 
 ## Cross-build on Linux
 

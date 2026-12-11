@@ -19,13 +19,13 @@ public partial class App : Application
 	private readonly List<Window> m_windows = [];
 	private RecentWindow? m_recentWindow;
 	private SettingsWindow? m_settingsWindow;
-	private Updates? m_updates;
 
 	internal static new App? Current { get; private set; }
 
 	internal Core Core { get; }
 	internal MachineRunner Runner { get; }
 	internal DispatcherQueue Dispatcher { get; }
+	internal Updates Updates { get; }
 
 	internal App(AppActivationArguments? activation)
 	{
@@ -36,6 +36,7 @@ public partial class App : Application
 		Dispatcher = DispatcherQueue.GetForCurrentThread();
 		Core = new Core();
 		Runner = new MachineRunner(this);
+		Updates = new Updates(this);
 		Runner.Changed += QuitWhenDone;
 		Runner.Failed += (title, code, errors) =>
 		{
@@ -63,8 +64,7 @@ public partial class App : Application
 		// while a machine runs, so it is built before anything can run.
 		_ = Core.Catalogue;
 		TakeActivation(m_activation);
-		m_updates = new Updates(this);
-		m_updates.Start();
+		Updates.Start();
 	}
 
 	// A launch or an open that another start of Pinesy passed on. It comes
@@ -76,14 +76,23 @@ public partial class App : Application
 
 	private void TakeActivation(AppActivationArguments? activation)
 	{
-		if (activation?.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
-		{
-			foreach (var item in files.Files)
-				if (!string.IsNullOrEmpty(item.Path))
-					OpenFile(item.Path);
-			return;
-		}
-		Activate();
+		string? path = activation?.Kind == ExtendedActivationKind.Launch && activation.Data is ILaunchActivatedEventArgs launch
+			? OpenedFile(launch.Arguments)
+			: null;
+		if (path != null)
+			OpenFile(path);
+		else
+			Activate();
+	}
+
+	// The file of a "--open <file>" command line, or null.
+	private static string? OpenedFile(string? commandLine)
+	{
+		if (string.IsNullOrEmpty(commandLine))
+			return null;
+		string[] words = Native.Shell32.Split(commandLine);
+		int at = Array.IndexOf(words, Program.OpenSwitch);
+		return at >= 0 && at + 1 < words.Length ? words[at + 1] : null;
 	}
 
 	// A start with no file to open: the recent configurations or a new

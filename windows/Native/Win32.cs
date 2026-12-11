@@ -203,3 +203,31 @@ internal static unsafe partial class Win32
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public static partial bool AttachConsole(uint processId);
 }
+
+internal static partial class Shell32
+{
+	[LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+	private static partial nint CommandLineToArgvW(string commandLine, out int count);
+
+	[LibraryImport("kernel32.dll")]
+	private static partial nint LocalFree(nint memory);
+
+	// A command line split as Windows splits it.
+	public static string[] Split(string commandLine)
+	{
+		nint words = CommandLineToArgvW(commandLine, out int count);
+		if (words == 0)
+			return [];
+		try
+		{
+			var result = new string[count];
+			for (int i = 0; i < count; i++)
+				result[i] = Marshal.PtrToStringUni(Marshal.ReadIntPtr(words, i * IntPtr.Size)) ?? "";
+			return result;
+		}
+		finally
+		{
+			LocalFree(words);
+		}
+	}
+}

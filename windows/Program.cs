@@ -6,9 +6,10 @@
 // "Headless"). Without, it starts the app, which keeps its stderr for
 // the Error Viewer.
 //
-// A .pinesy file opened from Explorer comes as a file activation of
-// the Windows App SDK, not as an argument, so it never starts headless
-// mode. One app runs per user: a second launch or open goes to it.
+// A .pinesy file opened from Explorer comes as "--open <file>", which the
+// installer registers for the type: it opens the file in the app, and
+// never starts headless mode. One app runs per user: a second launch or
+// open goes to it.
 
 using System.Runtime.InteropServices;
 using System.Text;
@@ -27,6 +28,9 @@ internal static class Program
 	// The exit code Main returns after the XAML loop ends.
 	public static int ExitCode { get; set; }
 
+	// The switch that opens a .pinesy file in the app.
+	public const string OpenSwitch = "--open";
+
 	// What a headless run with a window runs; null for the app.
 	public static string[]? HeadlessArguments { get; private set; }
 
@@ -41,8 +45,8 @@ internal static class Program
 		WinRT.ComWrappersSupport.InitializeComWrappers();
 
 		AppActivationArguments activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-		bool fileActivation = activation.Kind == ExtendedActivationKind.File;
-		if (args.Length > 0 && !fileActivation)
+		bool open = args.Length == 2 && args[0] == OpenSwitch;
+		if (args.Length > 0 && !open)
 			return Headless(args);
 
 		AppInstance main = AppInstance.FindOrRegisterForKey(InstanceKey);
@@ -55,6 +59,7 @@ internal static class Program
 
 		Engine.StderrCapture();
 		StartXaml(() => new App(activation));
+		Updates.Stop();
 		return ExitCode;
 	}
 

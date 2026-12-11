@@ -95,12 +95,16 @@ internal sealed class RecentWindow
 
 		var root = new Grid();
 		root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 		root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 		root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 		root.Children.Add(titleBar);
-		Grid.SetRow(m_list, 1);
+		var updateBar = new UpdateBar(app.Updates, Window).Bar;
+		Grid.SetRow(updateBar, 1);
+		root.Children.Add(updateBar);
+		Grid.SetRow(m_list, 2);
 		root.Children.Add(m_list);
-		Grid.SetRow(bar, 2);
+		Grid.SetRow(bar, 3);
 		root.Children.Add(bar);
 		Window.Content = root;
 		Window.SetTitleBar(titleBar);

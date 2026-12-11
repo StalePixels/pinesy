@@ -237,6 +237,9 @@ internal sealed unsafe class Core : IDisposable
 
 	public JsonObject BuildIdentity => Parse(CoreApi.Take(CoreApi.pinesy_core_build_identity(m_core))) as JsonObject ?? [];
 
+	// The track's appcast; null for a local build.
+	public string? AppcastUrl => CoreApi.Take(CoreApi.pinesy_core_appcast_url(m_core));
+
 	public bool UpdateChecks => CoreApi.pinesy_core_update_checks(m_core) != 0;
 
 	public bool UpdateNotice(string build) => CoreApi.pinesy_core_update_notice(m_core, build, 0) != 0;

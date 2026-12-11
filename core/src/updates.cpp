@@ -258,7 +258,8 @@ std::string track_url(const Identity &identity)
 
 std::string appcast_url(const Identity &identity)
 {
-	return track_url(identity) + "macos/appcast.xml";
+	// WinSparkle reads the same appcast format as Sparkle
+	return track_url(identity) + (identity.kind == "windows" ? "windows" : "macos") + "/appcast.xml";
 }
 
 std::string debian_architecture()

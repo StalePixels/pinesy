@@ -959,6 +959,10 @@ void test_updates(pinesy_core *core)
 			&& !text_of(texts, "newPermissions").empty() && !text_of(texts, "failed").empty(),
 			"pinesy_core_update_texts() gives the notice's texts");
 	check(updates::appcast_url(ci) == "https://pinesy.zx.immo/ci/macos/appcast.xml", "the appcast is in the track's macos folder");
+	updates::Identity windows = ci;
+	windows.kind = "windows";
+	check(updates::appcast_url(windows) == "https://pinesy.zx.immo/ci/windows/appcast.xml",
+			"a Windows build's appcast is in the track's windows folder");
 	check(updates::apt_packages_url(ci, "amd64") == "https://pinesy.zx.immo/ci/dists/sid/main/binary-amd64/Packages",
 			"the apt index is the track's sid main index for the architecture");
 	const char *packages = "Package: pinesy\nVersion: 0.1.9\nArchitecture: amd64\n\n"

@@ -44,7 +44,21 @@ Machine > Copy Command Line gives a command for PowerShell, with `Pinesy.com` an
 - The data folder, where MAME keeps its files, is `%LOCALAPPDATA%\Pinesy` by default.
 - The app's settings and its list of recent configurations are in `%APPDATA%\Pinesy\settings.json`. A configuration that is opened or saved also goes to the shell's recent documents, which the taskbar's jump list shows.
 
-Only one app runs per user: a second start goes to the app that runs (the Windows App SDK's `AppInstance`).
+Only one app runs per user: a second start goes to the app that runs (the Windows App SDK's `AppInstance`). The installer registers `.pinesy` files to open with `Pinesy.exe --open "<file>"`. That opens the file in the app, in the one that runs when there is one, and never starts headless mode.
+
+## The installer
+
+`installer/pinesy.nsi` is the installer, made with NSIS by `package.sh`. It installs for the user who runs it, with no administrator rights, into `%LOCALAPPDATA%\Programs\Pinesy`. It adds a Start menu shortcut, opens `.pinesy` files with Pinesy, puts the folder on the user's `PATH` so a shell finds `Pinesy.com` for `Pinesy`, and registers an uninstaller in Settings > Apps. An update waits for a Pinesy that runs from the folder to end, then replaces the folder's whole content. `/S` installs with no questions, and `/RUN` then starts the app.
+
+NSIS is the installer tool because it is free under the zlib licence, with no fee and no EULA, and is in MSYS2's package list with the rest of the build. A per-user setup program installs and updates with no signature, and takes an Authenticode signature with no other change. MSIX does not install unsigned.
+
+`sign.sh` signs every program and library of the app, the uninstaller and the setup program with Authenticode, through Azure Artifact Signing, when `PINESY_SIGNING` names a folder with the signing setup; its header gives the layout. A file that already has a valid signature, such as Microsoft's own DLLs, stays as it is. Without the setup nothing is signed, and the build log says so in one line.
+
+An unsigned setup program shows Windows SmartScreen's "Windows protected your PC" when it runs, as a download from the internet: More info, then Run anyway, installs it. Smart App Control, on a Windows 11 PC that has it turned on, can block unsigned programs with no way past it ([../docs/windows-testing.md](../docs/windows-testing.md)).
+
+## Updates
+
+A build that CI published (kind `windows`) reads its track's appcast, `<track>/windows/appcast.xml`, once at startup, and the core decides whether the newest build in it gets the out-of-date notice. The notice is a bar at the top of the app's windows (`UpdateBar.cs`), with the core's texts and choices; closing the bar chooses nothing. After Update, WinSparkle (`winsparkle.sh` gets it) reads the appcast again, shows its own window while it downloads the build, checks the download's EdDSA signature against the key in `Updates.cs`, the public half of the key CI signs every update with, and runs the setup program with `/S /RUN`. The app then quits so the setup program can replace it, and the new build starts. While a machine runs, WinSparkle does not start the setup program.
 
 ## The Pi
 

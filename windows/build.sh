@@ -14,6 +14,7 @@
 #   Pinesy.exe and the .NET runtime and Windows App SDK it runs on
 #       (dotnet publish, self-contained, so Windows needs nothing more)
 #   Pinesy.com, the console twin of Pinesy.exe (console/pinesy-com.c)
+#   WinSparkle.dll, the updater (winsparkle.sh)
 #   libmame_pinesy.dll, libpinesy.dll, pinesy-pi.exe (the program that runs
 #       the Pi, which the engine looks for beside itself) and the MinGW and
 #       MSYS2 DLLs they need
@@ -29,7 +30,7 @@
 #
 # Before it builds anything, it checks for what the build needs and names
 # what is missing: the .NET SDK (dotnet on the PATH or C:\dotnet), and
-# MSYS2's gcc, objdump and unzip.
+# MSYS2's gcc, objdump, strip and unzip.
 
 set -euo pipefail
 
@@ -53,7 +54,7 @@ if [ -z "$dotnet" ] || ! "$dotnet" --list-sdks 2>/dev/null | grep -q "^$dotnet_m
 	missing+=(".NET SDK $dotnet_major (https://dotnet.microsoft.com/download, or ci/laminar/host/windows-setup.ps1 in the meta repo)")
 fi
 command -v gcc >/dev/null || missing+=("gcc: pacman -S mingw-w64-ucrt-x86_64-gcc")
-command -v objdump >/dev/null || missing+=("objdump: pacman -S mingw-w64-ucrt-x86_64-binutils")
+command -v objdump >/dev/null && command -v strip >/dev/null || missing+=("objdump and strip: pacman -S mingw-w64-ucrt-x86_64-binutils")
 command -v unzip >/dev/null || missing+=("unzip: pacman -S unzip")
 [ -f "$mame_lib" ] || missing+=("the engine, $mame_lib: run ./build-mame.sh")
 [ -f "$pi_bin" ] || missing+=("pinesy-pi, $pi_bin: run ./build-mame.sh")
@@ -81,11 +82,17 @@ version_options=()
 "$dotnet" publish "$(cygpath -w "$here/Pinesy.csproj")" -c Release -nologo \
 	-o "$(cygpath -w "$out")" "${version_options[@]}"
 
+# WinSparkle, the updater
+winsparkle=$("$here/winsparkle.sh")
+cp "$winsparkle/x64/Release/WinSparkle.dll" "$out/"
+
 # the console twin
 gcc -std=c11 -municode -O2 -Wall -Wextra -Werror -o "$out/Pinesy.com" "$here/console/pinesy-com.c"
 
-# the engine, the core, pinesy-pi, and the DLLs they load from MSYS2
+# the engine, the core, pinesy-pi, and the DLLs they load from MSYS2;
+# the copies carry no debug information, which is most of their size
 cp "$mame_lib" "$core_lib" "$pi_bin" "$out/"
+strip --strip-debug "$out/libmame_pinesy.dll" "$out/libpinesy.dll" "$out/pinesy-pi.exe"
 mingw_bin=$(dirname "$(command -v gcc)")
 pending=("$out/libmame_pinesy.dll" "$out/libpinesy.dll" "$out/pinesy-pi.exe")
 while [ ${#pending[@]} -gt 0 ]; do

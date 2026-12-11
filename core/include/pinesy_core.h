@@ -504,8 +504,9 @@ int pinesy_core_restorable(const char *arguments);
 //
 //  A CI build carries its identity: its track ("ci", "nightly"
 //  or "release"), its version, and its kind: "macos" (Sparkle
-//  updates it), "flatpak" (the Flatpak portal) or "deb" (the
-//  user updates it with the system's package manager). It is
+//  updates it), "windows" (WinSparkle updates it), "flatpak" (the
+//  Flatpak portal) or "deb" (the user updates it with the
+//  system's package manager). It is
 //  the JSON object in build-identity.json in the resources
 //  folder, which the core reads when it is made. A local build
 //  has no such file and never looks for updates. The front end
@@ -553,8 +554,9 @@ char *pinesy_core_update_choice(pinesy_core *core, int choice, const char *build
 // pinesy_core_update_notice(). NULL when core or build is NULL.
 char *pinesy_core_update_texts(const pinesy_core *core, const char *build, int newer_known);
 
-// Sparkle's appcast for the build's track, <server>/<track>/macos/appcast.xml.
-// NULL for a local build.
+// The appcast for the build's track: <server>/<track>/windows/appcast.xml
+// for a "windows" build (WinSparkle), else
+// <server>/<track>/macos/appcast.xml (Sparkle). NULL for a local build.
 char *pinesy_core_appcast_url(const pinesy_core *core);
 
 // The apt Packages index for the build's track and the architecture

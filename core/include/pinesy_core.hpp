@@ -735,7 +735,9 @@ Texts texts(const Identity &identity, const std::string &build, bool newer_known
 // The folder of a track on the server, with a trailing "/".
 std::string track_url(const Identity &identity);
 
-// Sparkle's appcast of the track: <track>/macos/appcast.xml.
+// The appcast of the track: <track>/windows/appcast.xml for a "windows"
+// build, which WinSparkle reads, else <track>/macos/appcast.xml, which
+// Sparkle reads.
 std::string appcast_url(const Identity &identity);
 
 // The Debian architecture this build runs on ("amd64", "arm64").
