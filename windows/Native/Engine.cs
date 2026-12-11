@@ -5,6 +5,7 @@
 // documents every call. libmame_pinesy.dll is beside the app. x64 has
 // one calling convention, so the C calls need none named.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Pinesy.Native;
@@ -20,6 +21,26 @@ internal unsafe struct PinesyHost
 	public delegate* unmanaged<void*, void> Pump;
 	public delegate* unmanaged<void*, int, int, void> Pointer;
 	public delegate* unmanaged<void*, int, void> Stopped;
+	public void* Context;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct pinesy_debug_view_layout_t
+{
+	public int total_columns, total_rows;
+	public int columns, rows;
+	public int column, row;
+	public int cursor_column, cursor_row;
+	public int cursor_visible;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct PinesyDebuggerHost
+{
+	public delegate* unmanaged<void*, int, void> Stop;
+	public delegate* unmanaged<void*, void> Pump;
+	public delegate* unmanaged<void*, void> Update;
+	public delegate* unmanaged<void*, void> End;
 	public void* Context;
 }
 
@@ -75,4 +96,93 @@ internal static unsafe partial class Engine
 
 	[LibraryImport(Library, EntryPoint = "pinesy_stderr_listen")]
 	public static partial void StderrListen(delegate* unmanaged<void*, byte*, int, ulong, void> fn, void* context);
+
+	// The debugger (pinesy.h, "The debugger, with windows the host draws")
+	public const int DebugConsole = 1, DebugState = 2, DebugDisassembly = 3, DebugMemory = 4, DebugLog = 5,
+		DebugBreakpoints = 6, DebugWatchpoints = 7, DebugRegisterPoints = 8, DebugExceptionPoints = 9;
+	public const byte DebugChanged = 0x01, DebugSelected = 0x02, DebugInvalid = 0x04, DebugDisabled = 0x08,
+		DebugAncillary = 0x10, DebugCurrent = 0x20, DebugComment = 0x40, DebugVisited = 0x80;
+	public const int DebugKeyUp = 1, DebugKeyDown = 2, DebugKeyLeft = 3, DebugKeyRight = 4, DebugKeyPageUp = 5,
+		DebugKeyPageDown = 6, DebugKeyHome = 7, DebugKeyCtrlHome = 8, DebugKeyEnd = 9, DebugKeyCtrlEnd = 10,
+		DebugKeyCtrlRight = 11, DebugKeyCtrlLeft = 12;
+
+	[LibraryImport(Library, EntryPoint = "pinesy_set_debugger_host")]
+	public static partial void SetDebuggerHost(PinesyDebuggerHost* host);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_create")]
+	public static partial void* DebugViewCreate(int type, delegate* unmanaged<void*, void> changed, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_destroy")]
+	public static partial void DebugViewDestroy(nint view);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_size")]
+	public static partial void DebugViewSetSize(nint view, int columns, int rows);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_position")]
+	public static partial void DebugViewSetPosition(nint view, int column, int row);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_layout")]
+	public static partial void DebugViewLayout(nint view, out pinesy_debug_view_layout_t layout);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_data")]
+	public static partial byte* DebugViewData(nint view);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_char")]
+	public static partial void DebugViewChar(nint view, int character);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_click")]
+	public static partial void DebugViewClick(nint view, int button, int column, int row);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_sources")]
+	public static partial int DebugViewSources(nint view, delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_source")]
+	public static partial int DebugViewSetSource(nint view, int index);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_source_for_cpu")]
+	public static partial int DebugViewSetSourceForCpu(nint view);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_expression", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial void DebugViewSetExpression(nint view, string expression);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_disassembly")]
+	public static partial void DebugViewSetDisassembly(nint view, int rightColumn);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_view_set_memory")]
+	public static partial void DebugViewSetMemory(nint view, int format, int chunksPerRow, int reverse, int physical);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_command", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial int DebugCommand(string command);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_break")]
+	public static partial void DebugBreak();
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_stopped")]
+	public static partial int DebugStopped();
+
+	[LibraryImport(Library, EntryPoint = "pinesy_debug_cpu_name")]
+	public static partial void DebugCpuName(delegate* unmanaged<void*, byte*, void> fn, void* context);
+
+	// Text from a pinesy_text_fn, as a string.
+	public static string Text(Action<nint> call)
+	{
+		string? result = null;
+		var handle = GCHandle.Alloc(new StrongBox<string?>(null));
+		try
+		{
+			call(GCHandle.ToIntPtr(handle));
+			result = ((StrongBox<string?>)handle.Target!).Value;
+		}
+		finally
+		{
+			handle.Free();
+		}
+		return result ?? "";
+	}
+
+	[UnmanagedCallersOnly]
+	public static void ReceiveText(void* context, byte* text)
+	{
+		((StrongBox<string?>)GCHandle.FromIntPtr((nint)context).Target!).Value = Marshal.PtrToStringUTF8((nint)text);
+	}
 }

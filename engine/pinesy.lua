@@ -305,6 +305,13 @@ project ("osd_" .. _OPTIONS["osd"])
 	removefiles {
 		MAME_DIR .. "src/osd/modules/monitor/monitor_mac.cpp",
 	}
+	if PINESY_WINDOWS then
+		-- debughost.cpp defines DEBUG_WINDOWS: the debugger whose windows
+		-- the host draws
+		removefiles {
+			MAME_DIR .. "src/osd/modules/debugger/debugwin.cpp",
+		}
+	end
 
 	if PINESY_MACOS then
 		files {
@@ -320,6 +327,7 @@ project ("osd_" .. _OPTIONS["osd"])
 			MAME_DIR .. "../engine/osd/linuxmain.cpp",
 			MAME_DIR .. "../engine/osd/windowsmodules.cpp",
 			MAME_DIR .. "../engine/osd/windowsxinput.cpp",
+			MAME_DIR .. "../engine/osd/debughost.cpp",
 		}
 	else
 		-- Linux leaves for the Cocoa OSD's platform calls and modules

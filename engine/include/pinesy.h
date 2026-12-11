@@ -272,6 +272,154 @@ int pinesy_list_machines(pinesy_text_fn fn, void *context);
 // Both are empty when there is none. Returns 0, or MAME's error code.
 int pinesy_describe(int argc, const char *const argv[], pinesy_text_fn fn, void *context);
 
+//------------------------------------------------------------
+//  The debugger, with windows the host draws (Windows)
+//
+//  With -debug and the debugger "windows", the engine's debugger
+//  module hands its stops to the host, and the host draws MAME's
+//  debug views in windows of its own. A view is MAME's
+//  debug_view: a grid of characters, each with attributes, that
+//  scrolls over a larger whole. Calls run on the main thread, while
+//  a machine runs under the debugger: between the host's stop and
+//  end calls.
+//------------------------------------------------------------
+
+typedef struct pinesy_debugger_host
+{
+	// A CPU stopped in the debugger, which now shows that CPU; first is
+	// 1 for the machine's first stop. The host shows its windows.
+	void (*stop)(void *context, int first);
+
+	// Runs the host's pending events, while a CPU is stopped. The
+	// engine then waits for more, for up to 10 ms.
+	pinesy_pump_fn pump;
+
+	// The machine runs on: views may have changed. Comes often; may be
+	// null.
+	pinesy_pump_fn update;
+
+	// The debugger ends with the machine: views are gone.
+	pinesy_pump_fn end;
+
+	void *context;
+} pinesy_debugger_host;
+
+// Sets the debugger's host for the runs that follow, or none (null).
+// Without a host the debugger "windows" is not available, and MAME
+// chooses another.
+void pinesy_set_debugger_host(const pinesy_debugger_host *host);
+
+// The kinds of view, as MAME's debug_view_type numbers them.
+#define PINESY_DEBUG_CONSOLE 1
+#define PINESY_DEBUG_STATE 2
+#define PINESY_DEBUG_DISASSEMBLY 3
+#define PINESY_DEBUG_MEMORY 4
+#define PINESY_DEBUG_LOG 5
+#define PINESY_DEBUG_BREAKPOINTS 6
+#define PINESY_DEBUG_WATCHPOINTS 7
+#define PINESY_DEBUG_REGISTER_POINTS 8
+#define PINESY_DEBUG_EXCEPTION_POINTS 9
+
+// A character's attributes, as MAME's DCA_ flags give them.
+#define PINESY_DEBUG_CHANGED 0x01
+#define PINESY_DEBUG_SELECTED 0x02
+#define PINESY_DEBUG_INVALID 0x04
+#define PINESY_DEBUG_DISABLED 0x08
+#define PINESY_DEBUG_ANCILLARY 0x10
+#define PINESY_DEBUG_CURRENT 0x20
+#define PINESY_DEBUG_COMMENT 0x40
+#define PINESY_DEBUG_VISITED 0x80
+
+// Keys a view takes besides characters, as MAME's DCH_ numbers them:
+// up, down, left, right, page up, page down, home, Ctrl+Home, end,
+// Ctrl+End, Ctrl+Right, Ctrl+Left.
+#define PINESY_DEBUG_KEY_UP 1
+#define PINESY_DEBUG_KEY_DOWN 2
+#define PINESY_DEBUG_KEY_LEFT 3
+#define PINESY_DEBUG_KEY_RIGHT 4
+#define PINESY_DEBUG_KEY_PAGE_UP 5
+#define PINESY_DEBUG_KEY_PAGE_DOWN 6
+#define PINESY_DEBUG_KEY_HOME 7
+#define PINESY_DEBUG_KEY_CTRL_HOME 8
+#define PINESY_DEBUG_KEY_END 9
+#define PINESY_DEBUG_KEY_CTRL_END 10
+#define PINESY_DEBUG_KEY_CTRL_RIGHT 11
+#define PINESY_DEBUG_KEY_CTRL_LEFT 12
+
+typedef struct pinesy_debug_view pinesy_debug_view;
+
+// Where a view is: its whole size, the part shown and where it is, and
+// the cursor, in characters.
+typedef struct pinesy_debug_view_layout_t
+{
+	int total_columns, total_rows;
+	int columns, rows;
+	int column, row;
+	int cursor_column, cursor_row;
+	int cursor_visible;
+} pinesy_debug_view_layout_t;
+
+// Makes a view of a kind (PINESY_DEBUG_*). changed is called, on the main
+// thread, when what it shows changes; it may be null. Null when no
+// machine runs under the debugger, or for another kind.
+pinesy_debug_view *pinesy_debug_view_create(int type, pinesy_pump_fn changed, void *context);
+
+// Frees a view. Null is allowed. A view goes with its machine: free it
+// before the host's end call returns.
+void pinesy_debug_view_destroy(pinesy_debug_view *view);
+
+// The part of the view shown: its size and its top left, in characters.
+void pinesy_debug_view_set_size(pinesy_debug_view *view, int columns, int rows);
+void pinesy_debug_view_set_position(pinesy_debug_view *view, int column, int row);
+void pinesy_debug_view_layout(pinesy_debug_view *view, pinesy_debug_view_layout_t *layout);
+
+// The characters shown: columns x rows pairs of bytes, a character
+// (Latin-1) then its attributes (PINESY_DEBUG_CHANGED...), row by row.
+// Valid until the next call for the view.
+const unsigned char *pinesy_debug_view_data(pinesy_debug_view *view);
+
+// A key (a character, or PINESY_DEBUG_KEY_*), and a click, button 0 the
+// left, at a character of the part shown.
+void pinesy_debug_view_char(pinesy_debug_view *view, int character);
+void pinesy_debug_view_click(pinesy_debug_view *view, int button, int column, int row);
+
+// The view's sources (the CPUs of a disassembly, the memory spaces and
+// regions of a memory view), as a JSON array of names; returns the index
+// of the one shown, or -1. set_source shows another, by index, and
+// set_source_for_cpu the one of the CPU the debugger shows; both return
+// 1 when they could.
+int pinesy_debug_view_sources(pinesy_debug_view *view, pinesy_text_fn fn, void *context);
+int pinesy_debug_view_set_source(pinesy_debug_view *view, int index);
+int pinesy_debug_view_set_source_for_cpu(pinesy_debug_view *view);
+
+// The address expression of a disassembly or memory view, such as
+// "curpc".
+void pinesy_debug_view_set_expression(pinesy_debug_view *view, const char *expression);
+
+// A disassembly's right column: 0 nothing, 1 the raw opcodes, 2 the
+// decrypted opcodes, 3 comments.
+void pinesy_debug_view_set_disassembly(pinesy_debug_view *view, int right_column);
+
+// A memory view's layout: format is MAME's data format (1, 2, 4 or 8
+// hex bytes per chunk, and others), chunks per row (0 keeps it), the
+// bytes of each chunk reversed, and physical rather than logical
+// addresses.
+void pinesy_debug_view_set_memory(pinesy_debug_view *view, int format, int chunks_per_row, int reverse, int physical);
+
+// Runs a debugger console command, as typed in the console (go, step,
+// bpset 1234). Its output goes to the console view. Returns 0, or -1
+// when MAME rejects it.
+int pinesy_debug_command(const char *command);
+
+// Stops the machine in the debugger, as the Break key does.
+void pinesy_debug_break(void);
+
+// 1 while the machine is stopped in the debugger.
+int pinesy_debug_stopped(void);
+
+// The tag of the CPU the debugger shows, such as ":maincpu".
+void pinesy_debug_cpu_name(pinesy_text_fn fn, void *context);
+
 // 1 when pinesy_run() with this command line would start a machine, and
 // so make a window unless -video is none; 0 when it would not: a MAME
 // command such as -listxml or -showconfig, a system MAME does not have,

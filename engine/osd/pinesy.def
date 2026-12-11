@@ -24,3 +24,22 @@ EXPORTS
 	pinesy_list_machines
 	pinesy_describe
 	pinesy_starts_machine
+	pinesy_set_debugger_host
+	pinesy_debug_view_create
+	pinesy_debug_view_destroy
+	pinesy_debug_view_set_size
+	pinesy_debug_view_set_position
+	pinesy_debug_view_layout
+	pinesy_debug_view_data
+	pinesy_debug_view_char
+	pinesy_debug_view_click
+	pinesy_debug_view_sources
+	pinesy_debug_view_set_source
+	pinesy_debug_view_set_source_for_cpu
+	pinesy_debug_view_set_expression
+	pinesy_debug_view_set_disassembly
+	pinesy_debug_view_set_memory
+	pinesy_debug_command
+	pinesy_debug_break
+	pinesy_debug_stopped
+	pinesy_debug_cpu_name

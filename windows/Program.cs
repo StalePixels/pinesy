@@ -101,9 +101,11 @@ internal static class Program
 	{
 		using var core = new Core();
 		// a window, and with it XAML, only for a run that starts a machine
-		// without -video none; a MAME command such as -listxml needs neither
+		// without -video none, or opens the debugger's windows; a MAME
+		// command such as -listxml needs neither
 		using var argv = new Utf8Arguments(args);
-		if (CoreApi.pinesy_core_headless_window(core.Handle, argv.Count, argv.Pointers) == 0)
+		if (CoreApi.pinesy_core_headless_window(core.Handle, argv.Count, argv.Pointers) == 0
+			&& CoreApi.pinesy_core_opens_debugger_windows(argv.Count, argv.Pointers) == 0)
 			return CoreApi.pinesy_core_headless(core.Handle, argv.Count, argv.Pointers, null);
 
 		HeadlessArguments = args;

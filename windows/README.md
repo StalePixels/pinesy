@@ -60,6 +60,15 @@ An unsigned setup program shows Windows SmartScreen's "Windows protected your PC
 
 A build that CI published (kind `windows`) reads its track's appcast, `<track>/windows/appcast.xml`, once at startup, and the core decides whether the newest build in it gets the out-of-date notice. The notice is a bar at the top of the app's windows (`UpdateBar.cs`), with the core's texts and choices; closing the bar chooses nothing. After Update, WinSparkle (`winsparkle.sh` gets it) reads the appcast again, shows its own window while it downloads the build, checks the download's EdDSA signature against the key in `Updates.cs`, the public half of the key CI signs every update with, and runs the setup program with `/S /RUN`. The app then quits so the setup program can replace it, and the new build starts. While a machine runs, WinSparkle does not start the setup program.
 
+## The debugger
+
+Run with Debugger, with "Debugger windows" in Settings, opens MAME's debugger in WinUI windows (`Debugger.cs`). The engine's debugger module `windows` hands its stops to the app (`pinesy_set_debugger_host()`), and the app draws MAME's own debug views: grids of characters, which every MAME debugger draws (`DebugView.cs`, with Win2D). The windows follow MAME's own debuggers:
+
+- The console, which opens at the machine's first stop: the registers, the disassembly at the program counter, the console's output and a command line. Enter runs a command, an empty line steps, and Up and Down go through the commands run before. The Debug menu has Run (F5), Run to Next CPU (F6), Run until Next Interrupt (F7), Run until VBLANK (F8), Step Into (F11), Step Over (F10), Step Out (Shift+F11), Break (Ctrl+Break) and the two resets (F3, Shift+F3).
+- From the Windows menu, in every debugger window: memory windows (Ctrl+M), with the memory space, the address and the chunk size; disassembly windows (Ctrl+D), with the CPU, the address and the right column; the error log (Ctrl+L); and the points (Ctrl+B): breakpoints, watchpoints, registerpoints and exception points.
+
+A click selects in a view, and the arrow keys, Page Up, Page Down, Home and End move in it. The colours follow the app's theme. Every debugger window closes with its machine.
+
 ## The Pi
 
 The Pi runs in `pinesy-pi.exe`, as `pinesy-pi` does on the other platforms ([../engine/README.md](../engine/README.md), "The Pi").

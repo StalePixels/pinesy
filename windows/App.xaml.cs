@@ -37,6 +37,7 @@ public partial class App : Application
 		Core = new Core();
 		Runner = new MachineRunner(this);
 		Updates = new Updates(this);
+		Debugger.Install(this);
 		Runner.Changed += QuitWhenDone;
 		Runner.Failed += (title, code, errors) =>
 		{

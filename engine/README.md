@@ -43,6 +43,8 @@ The card starts a Pi when its image loads, and stops it when the image unloads, 
 
 The macOS engine has MAME's Cocoa debugger. On Linux, a build without debugger windows links neither GTK nor Qt. `build-mame.sh --gtk` builds `libmame_pinesy_gtk.so`, with the GTK debugger in `../debuggers/gtk`, a GTK port of MAME's Qt debugger. `build-mame.sh --qt` builds `libmame_pinesy_qt.so`, with MAME's Qt debugger, which shares the KDE app's `QApplication`.
 
+On Windows the host app draws the debugger's windows: `osd/debughost.cpp` is the debugger module `windows`, in the place of MAME's Win32 debugger, which needs the Windows OSD's build. It hands each stop to the host, and `include/pinesy.h` gives the host MAME's debug views and the debugger's commands through C calls, so the debugger can be drawn by a host in any language.
+
 The fork registers the GTK debugger in `src/osd/modules/lib/osdobj_common.cpp` inside `#ifdef PINESY_DEBUG_GTK`, which only the GTK build defines. New debugger features go into the GTK debugger first, then into the Qt and Cocoa debuggers.
 
 ## Machine descriptions
