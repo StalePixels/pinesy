@@ -1,18 +1,16 @@
 # Build Pinesy for Windows
 
-There is no Windows app. The Windows build makes the parts an app is built from, for 64-bit x86 Windows:
+The Windows build makes, for 64-bit x86 Windows:
 
 - the engine, `mame/libmame_pinesy.dll`
+- `mame/build-win/pinesy-pi.exe`, the program that runs the nextpi card's Pi with QEMU
 - QEMU, `mame/build-win/qemu/qemu-system-arm.exe`
 - the core, `build/core/libpinesy.dll`, and its tests
+- the app, in `build/windows/Pinesy` ([../windows/README.md](../windows/README.md))
 
-The engine has what the other platforms' engines have, except:
+The engine has no joysticks on Windows.
 
-- The Pi. The nextpi card is not built, so the DLL does not hold QEMU and there is no `pinesy-pi`.
-- The stderr capture. `pinesy_stderr_capture()` returns 0.
-- Joysticks.
-
-Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64.
+Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64. The app builds on Windows only.
 
 ## Build on Windows
 
@@ -23,9 +21,11 @@ Build on Windows with MSYS2, or cross-build on Linux with MinGW-w64.
 - These packages:
 
   ```sh
-  pacman -S --needed diffutils git make \
+  pacman -S --needed diffutils git make unzip \
       mingw-w64-ucrt-x86_64-{ccache,cmake,dtc,gcc,glib2,ninja,pkgconf,python,zlib}
   ```
+
+- For the app, the [.NET SDK](https://dotnet.microsoft.com/download) 10. `windows/build.sh` finds `dotnet` on the `PATH` or in `C:\dotnet`.
 
 - Network access on the first build.
 
@@ -39,9 +39,9 @@ cd pinesy
 ./build-mame.sh
 ```
 
-Before it builds anything, `build-mame.sh` checks that MSYS2 has what the build needs, and names the missing packages. Then it builds QEMU, and then the engine. The first build downloads the submodules before it compiles, and prints nothing while it does.
+Before it builds anything, `build-mame.sh` checks that MSYS2 has what the build needs, and names the missing packages. Then it builds QEMU, the engine, and `pinesy-pi.exe`. The first build downloads the submodules before it compiles, and prints nothing while it does.
 
-`qemu-system-arm.exe` loads DLLs from MSYS2, so run it from the UCRT64 shell.
+`qemu-system-arm.exe` and `pinesy-pi.exe` load DLLs from MSYS2, so run them from the UCRT64 shell. The app carries its own copies.
 
 ### Build the core and run its tests
 
@@ -50,6 +50,16 @@ cmake -S core -B build/core
 cmake --build build/core
 ctest --test-dir build/core --output-on-failure
 ```
+
+### Build the app
+
+After the engine and the core:
+
+```sh
+windows/build.sh
+```
+
+It checks first for what it needs and names what is missing. The app is in `build/windows/Pinesy`; run `Pinesy.exe`, or `Pinesy.com` for headless mode from a shell.
 
 ## Cross-build on Linux
 

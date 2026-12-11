@@ -440,14 +440,21 @@ char *pinesy_core_run_command_line(const pinesy_core *core, const char *argument
 int pinesy_core_run(const pinesy_core *core, const char *arguments, int debug, int takes_mouse, int mouse,
 		int pi_paused, const pinesy_host *host);
 
-// The headless command for a configuration, quoted for zsh, as
-// Copy Command Line gives it: the executable, "--", the
-// configuration, the mouse option, then the debugger options when
-// debug is not 0. It has none of Pinesy's switches. takes_mouse
-// and mouse are as for pinesy_core_run_command_line(). Headless mode
-// adds the fixed options itself. A string of letters, digits and
-// "-_./:=,+@%" stays as it is; any other string, the empty string
-// included, is put in single quotes.
+// The headless command for a configuration, as Copy Command Line gives
+// it: the executable, "--", the configuration, the mouse option, then
+// the debugger options when debug is not 0. It has none of Pinesy's
+// switches. takes_mouse and mouse are as for
+// pinesy_core_run_command_line(). Headless mode adds the fixed options
+// itself.
+//
+// On macOS and Linux it is quoted for zsh: a string of letters, digits
+// and "-_./:=,+@%" stays as it is; any other string, the empty string
+// included, is put in single quotes. On Windows it is a command for
+// PowerShell: "& '<executable>' --%", then each word as the Windows
+// command line takes it (a word with no space, tab or double quote stays
+// as it is; any other, the empty word included, is put in double
+// quotes). After "--%" PowerShell passes the line on as it is, except
+// that it replaces %NAME% with the environment variable NAME.
 char *pinesy_core_copy_command_line(const pinesy_core *core, const char *executable, const char *arguments, int debug,
 		int takes_mouse, int mouse);
 
@@ -594,6 +601,14 @@ int pinesy_core_video_none(int argc, const char *const argv[]);
 // and does not pick one without windows: the last "-debugger" is not
 // "none" or "gdbstub". Else 0.
 int pinesy_core_opens_debugger_windows(int argc, const char *const argv[]);
+
+// 1 when headless mode with these arguments shows a machine window: the
+// arguments split (see pinesy_core_headless()), MAME's command line
+// starts a machine (pinesy_starts_machine() in pinesy.h) and its last
+// "-video" is not "none". A MAME command such as -listxml or -showconfig
+// starts no machine, so a front end needs no window, nor its toolkit, for
+// it. Else 0. Asks the engine.
+int pinesy_core_headless_window(const pinesy_core *core, int argc, const char *const argv[]);
 
 // Runs headless mode. With "--" among the arguments, the words before
 // the first "--" are Pinesy's switches and the words after it are

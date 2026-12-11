@@ -13,6 +13,12 @@
 //  runs the nextpi card's Pi, writes to the same pipe: it gets
 //  the process's fd 2 when it starts (../pi/pi_link.h).
 //
+//  On Windows the pipe is also the process's standard error
+//  handle, which code that writes to the handle rather than to
+//  fd 2 uses (.NET, the system), and which pinesy-pi gets. A
+//  windowed program can start with no stderr at all; then the
+//  capture still keeps the text, and passes it on to nothing.
+//
 //============================================================
 
 #include "pinesy.h"
@@ -21,6 +27,7 @@
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <string>
@@ -28,6 +35,11 @@
 
 #include <fcntl.h>
 #include <unistd.h>
+
+#if defined(_WIN32)
+#include <io.h>
+#include <windows.h>
+#endif
 
 
 namespace {
@@ -46,7 +58,7 @@ struct stderr_store
 	bool finished = false;
 	std::condition_variable finished_changed;
 
-	int original = -1;              // the original stderr
+	int original = -1;              // the original stderr; -1 for none
 };
 
 std::atomic<stderr_store *> s_store = nullptr;
@@ -108,7 +120,7 @@ void keep(stderr_store &store, const char *text, size_t length)
 // closed or full original stderr must not stop the capture.
 void write_all(int fd, const char *data, size_t length)
 {
-	while (length > 0)
+	while ((fd >= 0) && (length > 0))
 	{
 		const ssize_t written = write(fd, data, length);
 		if (written < 0)
@@ -158,10 +170,60 @@ void reader(stderr_store &store, int pipe_fd)
 void stop_at_exit()
 {
 	stderr_store &store = *s_store.load();
+#if defined(_WIN32)
+	if (store.original >= 0)
+	{
+		dup2(store.original, STDERR_FILENO);
+		SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(STDERR_FILENO)));
+	}
+	else
+	{
+		// no stderr to go back to: the pipe's end closes, so the reader ends
+		SetStdHandle(STD_ERROR_HANDLE, nullptr);
+		close(STDERR_FILENO);
+	}
+#else
 	dup2(store.original, STDERR_FILENO);
+#endif
 	std::unique_lock<std::mutex> guard(store.lock);
 	store.finished_changed.wait_for(guard, std::chrono::milliseconds(500), [&store] { return store.finished; });
 }
+
+#if defined(_WIN32)
+
+// The pipe's ends are not inherited; pinesy-pi gets the standard error
+// handle as its own, by name (../pi/pi_system_windows.cpp).
+void start()
+{
+	int fds[2];
+	if (_pipe(fds, 65536, _O_BINARY | _O_NOINHERIT) != 0)
+		return;
+	// a windowed program can have no stderr
+	const int original = (_get_osfhandle(STDERR_FILENO) >= 0) ? _dup(STDERR_FILENO) : -1;
+	// bytes pass on unchanged: no "\n" becomes "\r\n"
+	if (original >= 0)
+		_setmode(original, _O_BINARY);
+	if (dup2(fds[1], STDERR_FILENO) < 0)
+	{
+		close(fds[0]);
+		close(fds[1]);
+		if (original >= 0)
+			close(original);
+		return;
+	}
+	close(fds[1]);
+	SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(STDERR_FILENO)));
+	// the C runtime's stderr stream writes at once, as on the other systems
+	setvbuf(stderr, nullptr, _IONBF, 0);
+
+	stderr_store *const store = new stderr_store;
+	store->original = original;
+	std::thread(reader, std::ref(*store), fds[0]).detach();
+	s_store = store;
+	std::atexit(stop_at_exit);
+}
+
+#else
 
 void start()
 {
@@ -192,6 +254,8 @@ void start()
 	s_store = store;
 	std::atexit(stop_at_exit);
 }
+
+#endif
 
 } // anonymous namespace
 

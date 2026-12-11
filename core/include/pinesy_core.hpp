@@ -574,6 +574,16 @@ std::vector<std::string> mouse_arguments(bool takes_mouse, bool mouse);
 // A string quoted for zsh; plain strings stay as they are.
 std::string shell_quoted(std::string_view text);
 
+// A word of a Windows command line, as CommandLineToArgvW and the C
+// runtime read it back; plain words stay as they are.
+std::string windows_quoted(std::string_view text);
+
+// A command for PowerShell: "& '<executable>' --%", then the words quoted
+// for the Windows command line. After the stop-parsing token "--%",
+// PowerShell passes the rest of the line on as it is, except that it
+// still replaces %NAME% with the environment variable NAME.
+std::string powershell_command(const std::string &executable, const std::vector<std::string> &words);
+
 namespace headless {
 
 // True when the last -video option is "none", as in MAME.
@@ -822,9 +832,11 @@ public:
 	int run(const std::vector<std::string> &arguments, bool debug, bool takes_mouse, bool mouse, bool pi_paused,
 			const pinesy_host *host) const;
 
-	// The headless command for a configuration, quoted for zsh: the
-	// executable, "--", then the command line as a run has it, without
-	// the fixed options and without Pinesy's switches.
+	// The headless command for a configuration, quoted for the platform's
+	// shell, zsh on macOS and Linux and PowerShell on Windows
+	// (powershell_command()): the executable, "--", then the command line
+	// as a run has it, without the fixed options and without Pinesy's
+	// switches.
 	std::string copy_command_line(const std::string &executable, const std::vector<std::string> &arguments, bool debug,
 			bool takes_mouse, bool mouse) const;
 
@@ -835,6 +847,13 @@ public:
 	// EMU_ERR_INVALID_CONFIG (6) after printing the error when the
 	// arguments do not split.
 	int headless(const std::vector<std::string> &arguments, const pinesy_host *host) const;
+
+	// True when headless mode with these arguments shows a machine window:
+	// they split, MAME's command line starts a machine
+	// (pinesy_starts_machine(), with the fixed options first) and its last
+	// -video is not "none". A MAME command such as -listxml starts no
+	// machine. Asks the engine.
+	bool headless_window(const std::vector<std::string> &arguments) const;
 
 private:
 	Platform m_platform;

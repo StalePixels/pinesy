@@ -30,6 +30,7 @@
 #include "machine/ram.h"
 
 // frontend headers
+#include "clifront.h"
 #include "mameopts.h"
 
 // OSD headers
@@ -600,4 +601,52 @@ extern "C" int pinesy_describe(int argc, const char *const argv[], pinesy_text_f
 
 	deliver(json, fn, context);
 	return result;
+}
+
+
+//============================================================
+//  pinesy_starts_machine
+//============================================================
+
+extern "C" int pinesy_starts_machine(int argc, const char *const argv[])
+{
+	std::vector<std::string> args;
+	args.emplace_back("pinesy");
+	for (int i = 0; i < argc; i++)
+		args.emplace_back(argv[i]);
+
+	mac_options options;
+	pinesy_add_options(options);
+	// the frontend adds MAME's commands, such as -listxml, to the options;
+	// it keeps the OSD only to pass it on, and nothing here starts it
+	mac_osd_interface osd(options);
+	cli_frontend frontend(options, osd);
+
+	try
+	{
+		mame_options::populate_hashpath_from_args_and_inis(options, args);
+		try
+		{
+			options.parse_command_line(args, OPTION_PRIORITY_CMDLINE);
+		}
+		catch (options_warning_exception &)
+		{
+			// a warning does not stop a run
+		}
+		if (!options.command().empty())
+			return 0;
+		if (options.read_config())
+		{
+			std::ostringstream ini_errors;
+			mame_options::parse_standard_inis(options, ini_errors);
+		}
+		// with no system named, MAME starts its own system selection menu
+		if (options.attempted_system_name().empty() && !*options.system_name())
+			return 1;
+		return mame_options::system(options) != nullptr ? 1 : 0;
+	}
+	catch (...)
+	{
+		return 0;
+	}
 }

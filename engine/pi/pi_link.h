@@ -7,20 +7,28 @@
 //  pinesy-pi (pinesy_pi_main.cpp) runs the nextpi card's Pi,
 //  QEMU's raspi0, in a process of its own. pi_client.cpp starts
 //  it, with QEMU's command line as its arguments, and gives it
-//  three file descriptors:
+//  two links and the shared memory (pi_shared):
 //
-//    3  its end of the Pi UART's socket pair, for QEMU's
-//       -chardev socket,fd=3; the bytes pass straight through
-//    4  its end of the control socket (the messages below)
-//    5  the shared memory (pi_shared)
+//    the UART: its end of a socket pair, for QEMU's
+//      -chardev socket,fd=3; the bytes pass straight through
+//    the control link: its end of another socket pair, for the
+//      messages below
+//    the shared memory
 //
-//  Its stdin is /dev/null. Its stdout and stderr are the
+//  On macOS and Linux these are file descriptors 3, 4 and 5,
+//  in that order. On Windows the child inherits the two sockets
+//  and a section of the paging file, and a first argument,
+//  --link=<uart>,<control>,<section>, gives their handles;
+//  pinesy-pi makes the UART's socket C runtime descriptor 3.
+//
+//  Its stdin is the null device. Its stdout and stderr are the
 //  engine's, so QEMU's messages go where the engine's go.
 //
-//  pinesy-pi stops QEMU and exits when the control socket ends:
+//  pinesy-pi stops QEMU and exits when the control link ends:
 //  when the engine closes its end, or when the engine's process
 //  ends in any way, as the system then closes every descriptor
-//  the process had.
+//  or handle the process had. On Windows a Job Object also ends
+//  it with the engine's process.
 //
 //============================================================
 
@@ -32,7 +40,8 @@
 #include <atomic>
 #include <cstdint>
 
-// the child's file descriptors
+// the child's file descriptors on macOS and Linux; on Windows only the
+// UART's
 constexpr int PI_FD_UART = 3;
 constexpr int PI_FD_CONTROL = 4;
 constexpr int PI_FD_SHARED = 5;

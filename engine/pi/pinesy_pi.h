@@ -13,7 +13,9 @@
 //
 //  pinesy-pi is looked for beside the engine library, then in
 //  ../MacOS from it (the macOS app bundle), then in build/ from
-//  it (the engine as built in the MAME tree).
+//  it (the engine as built in the MAME tree). On Windows it is
+//  pinesy-pi.exe, beside the engine library or in build-win/
+//  from it.
 //
 //  Call these on the emulation thread, except where a function
 //  says otherwise.
@@ -25,7 +27,9 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -53,10 +57,34 @@ void pinesy_pi_stop();
 // counts as started.
 std::string const &pinesy_pi_image();
 
-// This end of the Pi's UART, nonblocking, or -1. It is the link's, and
-// is closed when the Pi stops. Where the system has SO_NOSIGPIPE, it is
-// set; elsewhere, send with MSG_NOSIGNAL, as the Pi can exit first.
+// The Pi's UART, this end: open from a start until the Pi stops.
+// Nonblocking: send and receive return the bytes moved, 0 when none can
+// move now, when it is not open, or when the Pi has exited.
+bool pinesy_pi_uart_open();
+size_t pinesy_pi_uart_send(uint8_t const *data, size_t length);
+size_t pinesy_pi_uart_receive(uint8_t *data, size_t length);
+
+#if !defined(_WIN32)
+// This end of the Pi's UART as a file descriptor, or -1, for a nextpi
+// card that reads and writes it itself. Only macOS and Linux have it.
 int pinesy_pi_uart();
+#endif
+
+// A file open for reading that holds data (fmemopen(), where the system
+// has it), for libraries that read a FILE. data must stay as it is until
+// the file is closed. Null when it cannot be made.
+FILE *pinesy_pi_memory_file(void *data, size_t size);
+
+// A folder of this process's own in the system's temporary folder, for
+// the files the Pi reads (pinesy_pi_start()'s folder).
+std::filesystem::path pinesy_pi_temporary_folder();
+
+// Why QEMU's GDB stub cannot listen on port of host (empty for every
+// address): an empty string when it can. QEMU's -gdb tcp:host:port
+// listens on every address of host that it can bind, and calls exit()
+// only when it binds none, so every address must be free, or a client
+// may reach another program.
+std::string pinesy_pi_gdb_port_check(char const *host, int port);
 
 // SPI. The handlers run on the link's thread, not the emulation thread,
 // at any time while they are attached, and must not wait for the

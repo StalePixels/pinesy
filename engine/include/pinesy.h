@@ -5,12 +5,12 @@
 //  pinesy.h - C interface between MAME and a native host
 //
 //  The host is a native application: Cocoa on macOS, GTK or Qt
-//  on Linux. It owns the windows and the menus. MAME runs on
-//  the main thread inside pinesy_run() and keeps its own main
-//  loop; while it runs it pumps the host's events, so the
-//  host's UI stays live, also while the debugger has the
-//  machine stopped. On macOS MAME pumps AppKit itself; on
-//  Linux it calls the host's pump function.
+//  on Linux, WinUI on Windows. It owns the windows and the
+//  menus. MAME runs on the main thread inside pinesy_run() and
+//  keeps its own main loop; while it runs it pumps the host's
+//  events, so the host's UI stays live, also while the debugger
+//  has the machine stopped. On macOS MAME pumps AppKit itself;
+//  on Linux and Windows it calls the host's pump function.
 //
 //============================================================
 
@@ -55,8 +55,8 @@ typedef struct pinesy_host
 	// frame as the contents of its layer, which draws it where
 	// pinesy_frame_rect() says. The host keeps the view alive for the
 	// whole run.
-	// Linux: any non-null value says that the host shows the first
-	// screen; the host draws each frame it gets in its view, where
+	// Linux and Windows: any non-null value says that the host shows
+	// the first screen; the host draws each frame it gets in its view, where
 	// pinesy_frame_rect() says. With a view, MAME renders the frame at
 	// the visible area of the machine's first screen times a whole
 	// number on each axis, so each machine pixel is the same number of
@@ -82,8 +82,9 @@ typedef struct pinesy_host
 	pinesy_size_fn aspect;
 	pinesy_size_fn size;
 
-	// Linux: runs the host's toolkit events (g_main_context_iteration,
-	// QCoreApplication::processEvents). macOS ignores it. May be null.
+	// Linux and Windows: runs the host's toolkit events
+	// (g_main_context_iteration, QCoreApplication::processEvents, the
+	// Win32 message queue). macOS ignores it. May be null.
 	pinesy_pump_fn pump;
 
 	// MAME's pointer requests. While the pointer is over the view
@@ -270,6 +271,14 @@ int pinesy_list_machines(pinesy_text_fn fn, void *context);
 // and warnings, with MAME's warning text, which do not stop a run.
 // Both are empty when there is none. Returns 0, or MAME's error code.
 int pinesy_describe(int argc, const char *const argv[], pinesy_text_fn fn, void *context);
+
+// 1 when pinesy_run() with this command line would start a machine, and
+// so make a window unless -video is none; 0 when it would not: a MAME
+// command such as -listxml or -showconfig, a system MAME does not have,
+// or a command line MAME rejects. MAME parses the command line as for a
+// run. With no system named, MAME starts its system selection menu, which
+// is a machine. Starts no machine. argv is as pinesy_run() takes it.
+int pinesy_starts_machine(int argc, const char *const argv[]);
 
 #ifdef __cplusplus
 }

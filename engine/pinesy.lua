@@ -84,10 +84,12 @@ function maintargetosdoptions(_target,_subtarget)
 		linkoptions {
 			MAME_DIR .. "../engine/osd/pinesy.def",
 		}
+		-- the Pi's link uses Windows sockets
 		links {
 			"bcrypt",
 			"ole32",
 			"uuid",
+			"ws2_32",
 		}
 	else
 		targetextension ".so"
@@ -240,32 +242,53 @@ project ("osd_" .. _OPTIONS["osd"])
 		MAME_DIR .. "../engine/osd/hostmonitor.h",
 	}
 
+	files {
+		MAME_DIR .. "../engine/pi/pi_client.cpp",
+		MAME_DIR .. "../engine/pi/pi_link.h",
+		MAME_DIR .. "../engine/pi/pi_system.h",
+	}
+	files {
+		MAME_DIR .. "../engine/osd/pinesystderr.cpp",
+	}
 	if PINESY_WINDOWS then
-		-- the nextpi card is not built on Windows, and stderr is not kept
 		files {
-			MAME_DIR .. "../engine/pi/pi_none.cpp",
-			MAME_DIR .. "../engine/osd/windowsstderr.cpp",
+			MAME_DIR .. "../engine/pi/pi_system_windows.cpp",
 		}
 	else
 		files {
-			MAME_DIR .. "../engine/pi/pi_client.cpp",
-			MAME_DIR .. "../engine/pi/pi_link.h",
-			MAME_DIR .. "../engine/osd/pinesystderr.cpp",
+			MAME_DIR .. "../engine/pi/pi_system_posix.cpp",
 		}
+	end
 
-		-- Raspberry Pi's dtoverlay library, for the nextpi card's config.txt
-		-- overlays and parameters; libfdt comes with QEMU
-		includedirs {
-			MAME_DIR .. "../qemu/subprojects/dtc/libfdt",
-		}
+	-- Raspberry Pi's dtoverlay library, for the nextpi card's config.txt
+	-- overlays and parameters; libfdt comes with QEMU
+	includedirs {
+		MAME_DIR .. "../qemu/subprojects/dtc/libfdt",
+	}
+	files {
+		MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.c",
+		MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.h",
+	}
+	-- MAME's warnings are errors; these two fire in dtoverlay.c and libfdt.h
+	buildoptions_c {
+		"-Wno-bad-function-cast",
+		"-Wno-pointer-arith",
+	}
+	if PINESY_WINDOWS then
+		-- MAME links the DLL with -static, and MinGW systems differ in
+		-- whether they have a static libfdt, so libfdt is built in, from
+		-- the copy QEMU's build fetches before the engine builds
 		files {
-			MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.c",
-			MAME_DIR .. "../vendor/rpi-utils/dtmerge/dtoverlay.h",
-		}
-		-- MAME's warnings are errors; these two fire in dtoverlay.c and libfdt.h
-		buildoptions_c {
-			"-Wno-bad-function-cast",
-			"-Wno-pointer-arith",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_addresses.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_check.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_empty_tree.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_overlay.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_ro.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_rw.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_strerror.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_sw.c",
+			MAME_DIR .. "../qemu/subprojects/dtc/libfdt/fdt_wip.c",
 		}
 	end
 

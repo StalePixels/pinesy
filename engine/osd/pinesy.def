@@ -23,3 +23,4 @@ EXPORTS
 	pinesy_stderr_listen
 	pinesy_list_machines
 	pinesy_describe
+	pinesy_starts_machine

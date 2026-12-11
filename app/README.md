@@ -58,7 +58,7 @@ Settings:
 
 Machine > Error Viewer opens a window with everything the app has written to stderr since it started: MAME's warnings and errors, the nextpi card's messages, and the messages of the Pi's QEMU, such as why a Pi image does not boot. It is available with or without a running machine. The text is read-only and monospaced, and can be selected and copied; new text shows as it comes, and the window scrolls to the end. The engine keeps the text for the life of the process, so a window opened late still has it from the start, and keeps the newest 1 MiB of it (`pinesy_stderr_capture()` in `pinesy.h`). The app still passes every byte on to its own stderr, so a terminal that started the app shows the same text. Headless mode keeps stderr as it is.
 
-Machine > Copy Command Line copies the headless command for the configuration, quoted for zsh: the executable, `--`, then the command line. It is the command line of Run, so it has no switches and no debugger options. Headless mode adds the paths below itself.
+Machine > Copy Command Line copies the headless command for the configuration, quoted for zsh (for PowerShell on Windows): the executable, `--`, then the command line. It is the command line of Run, so it has no switches and no debugger options. Headless mode adds the paths below itself.
 
 ## The debugger
 

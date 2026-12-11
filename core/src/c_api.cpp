@@ -472,6 +472,11 @@ int pinesy_core_opens_debugger_windows(int argc, const char *const argv[])
 	return headless::opens_debugger_windows(read_argv(argc, argv)) ? 1 : 0;
 }
 
+int pinesy_core_headless_window(const pinesy_core *core, int argc, const char *const argv[])
+{
+	return core && core->core.headless_window(read_argv(argc, argv)) ? 1 : 0;
+}
+
 int pinesy_core_headless(const pinesy_core *core, int argc, const char *const argv[], const pinesy_host *host)
 {
 	if (!core) return -1;

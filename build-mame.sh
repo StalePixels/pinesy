@@ -27,8 +27,8 @@
 # --windows builds libmame_pinesy.dll for Windows x86_64, and is the
 # default in an MSYS2 UCRT64 shell. Elsewhere it cross-builds with the
 # MinGW-w64 compiler x86_64-w64-mingw32-gcc. It builds QEMU first, then
-# the engine, both into mame/build-win. The DLL has no Pi: it does not
-# link QEMU, and there is no pinesy-pi.
+# the engine, then pinesy-pi.exe, all into mame/build-win. The DLL does
+# not link QEMU; pinesy-pi.exe does.
 # bash 3.2 and BSD tools.
 
 set -e
@@ -138,6 +138,7 @@ if [ $windows = 1 ]; then
 	make REGENIE=1 PRECOMPILE=0 -j"$(nproc)" PYTHON_EXECUTABLE=python3 TOOLS=0 OSD=pinesy \
 		TARGETOS=windows PTR64=1 BUILDDIR=build-win "${toolchain[@]}" \
 		SOURCES="$sources" "$@"
+	PINESY_CROSS=$cross "$here/engine/pi/build.sh" --windows "$mame"
 	exit 0
 fi
 

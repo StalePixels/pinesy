@@ -316,19 +316,61 @@ std::string shell_quoted(std::string_view text)
 	return out + "'";
 }
 
+std::string windows_quoted(std::string_view text)
+{
+	// the rules of CommandLineToArgvW and the C runtime: a word with no
+	// space, tab or quote stays as it is; any other, the empty word
+	// included, goes in double quotes, with each quote and the
+	// backslashes before a quote doubled up
+	if (!text.empty() && text.find_first_of(" \t\n\v\"") == std::string_view::npos)
+		return std::string(text);
+	std::string out = "\"";
+	size_t backslashes = 0;
+	for (char c : text)
+	{
+		if (c == '\\')
+		{
+			backslashes++;
+			continue;
+		}
+		out.append(c == '"' ? backslashes * 2 + 1 : backslashes, '\\');
+		backslashes = 0;
+		out += c;
+	}
+	out.append(backslashes * 2, '\\');
+	return out + "\"";
+}
+
+std::string powershell_command(const std::string &executable, const std::vector<std::string> &words)
+{
+	// "&" runs the quoted program; after "--%", PowerShell passes the rest
+	// of the line to it as it is, in every version, empty words included
+	std::string line = "& '";
+	for (char c : executable)
+		line += (c == '\'') ? std::string("''") : std::string(1, c);
+	line += "' --%";
+	for (const std::string &word : words)
+		line += " " + windows_quoted(word);
+	return line;
+}
+
 std::string Core::copy_command_line(const std::string &executable, const std::vector<std::string> &arguments, bool debug,
 		bool takes_mouse, bool mouse) const
 {
-	std::vector<std::string> words{ executable, "--" };
+	std::vector<std::string> words{ "--" };
 	words.insert(words.end(), arguments.begin(), arguments.end());
 	auto pointer = mouse_arguments(takes_mouse, mouse);
 	words.insert(words.end(), pointer.begin(), pointer.end());
 	auto extra = debug_arguments(m_settings, arguments, debug);
 	words.insert(words.end(), extra.begin(), extra.end());
-	std::string line;
-	for (size_t i = 0; i < words.size(); i++)
-		line += (i ? " " : "") + shell_quoted(words[i]);
+#if defined(_WIN32)
+	return powershell_command(executable, words);
+#else
+	std::string line = shell_quoted(executable);
+	for (const std::string &word : words)
+		line += " " + shell_quoted(word);
 	return line;
+#endif
 }
 
 //------------------------------------------------------------
@@ -397,6 +439,17 @@ int Core::headless(const std::vector<std::string> &arguments, const pinesy_host 
 	CStrings c(command);
 	pinesy_set_start_paused(line.switches.paused ? 1 : 0);
 	return pinesy_run(c.argc(), c.data(), host);
+}
+
+bool Core::headless_window(const std::vector<std::string> &arguments) const
+{
+	const headless::CommandLine line = headless::split(arguments);
+	if (!line.error.empty() || headless::video_none(line.mame))
+		return false;
+	std::vector<std::string> command = fixed_options();
+	command.insert(command.end(), line.mame.begin(), line.mame.end());
+	CStrings c(command);
+	return pinesy_starts_machine(c.argc(), c.data()) != 0;
 }
 
 } // namespace pinesy::core

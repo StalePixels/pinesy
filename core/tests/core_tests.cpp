@@ -56,6 +56,18 @@ namespace {
 int s_checks = 0;
 int s_failed = 0;
 
+// A copied command line of /opt/Pinesy, given as zsh has it, as this
+// platform has it: the same on macOS and Linux, for PowerShell on
+// Windows. The words in it need no quotes.
+std::string shell(const std::string &zsh)
+{
+#if defined(_WIN32)
+	return "& '/opt/Pinesy' --%" + zsh.substr(std::string("/opt/Pinesy").size());
+#else
+	return zsh;
+#endif
+}
+
 void check(bool ok, const std::string &what)
 {
 	s_checks++;
@@ -757,19 +769,28 @@ void test_paths(pinesy_core *core)
 	Strings debug = strings(parse(pinesy_core_debug_arguments(core, args_json({ "tbblue" }).c_str(), 1)));
 	check(debug == Strings{ "-debug", "-debugger", "gdbstub", "-debugger_port", "1234" }, "a debug run with the GDB stub adds its port: " + show(debug));
 
-	// Copy Command Line gives
-	// the headless command, quoted for zsh.
+	// Copy Command Line gives the headless command, quoted for zsh, or
+	// on Windows for PowerShell.
 	std::string line = take(pinesy_core_copy_command_line(core, "/opt/Pinesy", args_json({ "tbblue", "-rs232_rpi", "", "-pi", "/a b/it's.img" }).c_str(), 0, 0, 0));
+#if defined(_WIN32)
+	check(line == "& '/opt/Pinesy' --% -- tbblue -rs232_rpi \"\" -pi \"/a b/it's.img\"", "the copied command line is for PowerShell: " + line);
+	check(windows_quoted("C:\\a b\\") == "\"C:\\a b\\\\\"" && windows_quoted("say \"hi\"") == "\"say \\\"hi\\\"\""
+			&& windows_quoted("C:\\plain") == "C:\\plain",
+			"a Windows word keeps its backslashes and quotes when it is read back");
+	check(powershell_command("C:\\it's\\Pinesy.com", { "--" }) == "& 'C:\\it''s\\Pinesy.com' --% --",
+			"a quote in the program's path is doubled for PowerShell");
+#else
 	check(line == "/opt/Pinesy -- tbblue -rs232_rpi '' -pi '/a b/it'\\''s.img'", "the copied command line is quoted for zsh: " + line);
+#endif
 
 	// for a machine that takes a mouse, the mouse setting adds -mouse
 	// when on and -mouse_device none when off, after the configuration
 	// and before the debugger options; any other machine gets neither.
 	std::string with_mouse = take(pinesy_core_copy_command_line(core, "/opt/Pinesy", args_json({ "tbblue" }).c_str(), 1, 1, 1));
-	check(with_mouse == "/opt/Pinesy -- tbblue -mouse -debug -debugger gdbstub -debugger_port 1234",
+	check(with_mouse == shell("/opt/Pinesy -- tbblue -mouse -debug -debugger gdbstub -debugger_port 1234"),
 			"the copied command line has -mouse before the debugger options: " + with_mouse);
 	std::string mouse_off = take(pinesy_core_copy_command_line(core, "/opt/Pinesy", args_json({ "tbblue" }).c_str(), 0, 1, 0));
-	check(mouse_off == "/opt/Pinesy -- tbblue -mouse_device none",
+	check(mouse_off == shell("/opt/Pinesy -- tbblue -mouse_device none"),
 			"the copied command line has -mouse_device none with the setting off: " + mouse_off);
 	auto run_line = [&](int takes_mouse, int mouse) {
 		Strings line = strings(parse(pinesy_core_run_command_line(core, args_json({ "tbblue" }).c_str(), 0, takes_mouse, mouse, 0)));
@@ -845,7 +866,7 @@ void test_switches(pinesy_core *core)
 
 	pinesy_core_set_settings(core, R"({"debugger":"gdbStub","gdbPort":1234,"startPaused":true,"piGdbPort":1235})");
 	std::string copied = take(pinesy_core_copy_command_line(core, "/opt/Pinesy", args_json(with_pi).c_str(), 0, 0, 0));
-	check(copied == "/opt/Pinesy -- tbblue -rs232_rpi nextpi -pi /x/pi.img",
+	check(copied == shell("/opt/Pinesy -- tbblue -rs232_rpi nextpi -pi /x/pi.img"),
 			"the copied command line has none of Pinesy's switches: " + copied);
 	Strings run = strings(parse(pinesy_core_run_command_line(core, args_json(with_pi).c_str(), 1, 0, 0, 1)));
 	check(!run.empty() && run.back() == "-pi_gdb_wait" && std::count(run.begin(), run.end(), "--paused") == 0,
@@ -871,6 +892,19 @@ void test_switches(pinesy_core *core)
 			"a switch without \"--\" goes to MAME");
 	const char *bad[] = { "--pause", "--", "tbblue" };
 	check(pinesy_core_headless(core, 3, bad, nullptr) == 6, "headless mode refuses an unknown switch with 6");
+
+	// a window only for a run that starts a machine
+	auto window = [core](std::vector<const char *> words) {
+		return pinesy_core_headless_window(core, int(words.size()), words.data()) != 0;
+	};
+	check(window({ "--", "tbblue" }) && window({ "tbblue", "-seconds_to_run", "1" }),
+			"headless mode shows a window for a machine");
+	check(!window({ "--", "tbblue", "-video", "none" }), "headless mode shows no window with -video none");
+	check(!window({ "--", "-listxml", "tbblue" }) && !window({ "-showconfig" }) && !window({ "-listmedia", "spectrum" }),
+			"headless mode shows no window for MAME's commands");
+	check(!window({ "--", "nosuchsystem" }), "headless mode shows no window for a system MAME does not have");
+	check(!window({ "--pause", "--", "tbblue" }), "headless mode shows no window for arguments that do not split");
+	check(window({ "--" }), "with no system named, MAME's system menu runs in a window");
 }
 
 void test_updates(pinesy_core *core)
