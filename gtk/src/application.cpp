@@ -1,7 +1,5 @@
 #include "application.hpp"
 
-#include "pinesy.h"
-
 #include "configuration_window.hpp"
 #include "error_viewer.hpp"
 #include "recent_window.hpp"
@@ -109,7 +107,11 @@ void Application::on_startup()
 	lua_channel->property_state().signal_changed().connect([this, lua_channel] {
 		bool on = false;
 		lua_channel->get_state(on);
-		pinesy_set_lua_channel(on ? core_settings(m_settings).lua_address.c_str() : nullptr);
+		m_core->set_lua_channel(on);
+		// each window shows the command line that Copy Command Line gives
+		for (Gtk::Window *window : get_windows())
+			if (ConfigurationWindow *configuration = ConfigurationWindow::from(*window))
+				configuration->update_command_line();
 	});
 	add_action("quit", [this] { quit_app(); });
 

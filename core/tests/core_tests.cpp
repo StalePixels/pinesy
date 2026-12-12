@@ -919,6 +919,34 @@ void test_switches(pinesy_core *core)
 			"a number that is not a port gives the default address");
 	pinesy_core_set_settings(core, "{}");
 
+	// Copy Command Line opens the channel too while the app's channel is
+	// open, at the address it opened at
+	check((Switches{ true, true, "23990" }.words() == Strings{ "--paused", "--paused-pi", "--lua", "23990" })
+			&& Switches{}.words().empty(), "the switches as words of a headless command line");
+	auto copy = [core](int debug) {
+		return take(pinesy_core_copy_command_line(core, "/opt/Pinesy", args_json({ "tbblue" }).c_str(), debug, 0, 0));
+	};
+	pinesy_core_set_settings(core, R"({"luaAddress":"23990","startPaused":true})");
+	check(copy(0) == shell("/opt/Pinesy -- tbblue"), "with the app's channel closed, no --lua: " + copy(0));
+	pinesy_core_set_lua_channel(core, 1);
+	check(copy(0) == shell("/opt/Pinesy --lua 23990 -- tbblue"), "with the app's channel open, --lua and its address: " + copy(0));
+	check(copy(1) == shell("/opt/Pinesy --lua 23990 -- tbblue -debug"),
+			"a copied debug command has --lua, and no other switch: " + copy(1));
+	pinesy_core_set_settings(core, R"({"luaAddress":"23991"})");
+	check(copy(0) == shell("/opt/Pinesy --lua 23990 -- tbblue"),
+			"a new address in the settings changes nothing until the channel opens again: " + copy(0));
+	pinesy_core_set_lua_channel(core, 0);
+	check(copy(0) == shell("/opt/Pinesy -- tbblue"), "closing the app's channel takes --lua out: " + copy(0));
+	pinesy_core_set_settings(core, R"({"luaAddress":"/tmp/a b.sock"})");
+	pinesy_core_set_lua_channel(core, 1);
+#if defined(_WIN32)
+	check(copy(0) == "& '/opt/Pinesy' --% --lua \"/tmp/a b.sock\" -- tbblue", "a socket path is quoted for PowerShell: " + copy(0));
+#else
+	check(copy(0) == "/opt/Pinesy --lua '/tmp/a b.sock' -- tbblue", "a socket path is quoted for zsh: " + copy(0));
+#endif
+	pinesy_core_set_lua_channel(core, 0);
+	pinesy_core_set_settings(core, "{}");
+
 	// a window only for a run that starts a machine
 	auto window = [core](std::vector<const char *> words) {
 		return pinesy_core_headless_window(core, int(words.size()), words.data()) != 0;

@@ -73,7 +73,7 @@ public:
 	bool startPaused() const { return m_startPaused; }
 	QString luaAddress() const { return m_luaAddress; }
 	// The Lua channel is open, for the running machine and the ones that
-	// run after it (pinesy_set_lua_channel()).
+	// run after it (pinesy_core_set_lua_channel()).
 	bool luaChannel() const { return m_luaChannel; }
 	int minGdbPort() const { return PINESY_CORE_MIN_GDB_PORT; }
 	int maxGdbPort() const { return PINESY_CORE_MAX_GDB_PORT; }

@@ -53,15 +53,9 @@ enum Core {
     // MARK: - The Lua channel
 
     /// Opens the Lua channel at the settings' address, or closes it. It
-    /// listens while a machine runs (pinesy_set_lua_channel()).
+    /// listens while a machine runs (pinesy_core_set_lua_channel()).
     static func setLuaChannel(_ on: Bool) {
-        struct Settings: Decodable { let luaAddress: String }
-        let settings: Settings? = decode(pinesy_core_settings(current))
-        if on, let address = settings?.luaAddress {
-            pinesy_set_lua_channel(address)
-        } else {
-            pinesy_set_lua_channel(nil)
-        }
+        pinesy_core_set_lua_channel(current, on ? 1 : 0)
     }
 
     // MARK: - The catalogue

@@ -536,6 +536,10 @@ struct Switches
 	// The MAME options the switches add: -pi_gdb_wait for paused_pi.
 	std::vector<std::string> mame_arguments() const;
 
+	// The switches as words of a headless command line, for before
+	// "--": --paused, --paused-pi, then --lua and its address.
+	std::vector<std::string> words() const;
+
 	bool operator==(const Switches &) const = default;
 };
 
@@ -865,11 +869,21 @@ public:
 	int run(const std::vector<std::string> &arguments, bool debug, bool takes_mouse, bool mouse, bool pi_paused,
 			const pinesy_host *host) const;
 
+	// The app's Lua channel: opens it at the settings' lua_address, or
+	// closes it, for the machine that runs and every machine run after it
+	// (pinesy_set_lua_channel in the engine). The address stays as it was
+	// when the channel opened, until it is closed.
+	void set_lua_channel(bool on);
+	// The address the app's Lua channel is open at; empty when it is
+	// closed.
+	const std::string &lua_channel() const { return m_lua_channel; }
+
 	// The headless command for a configuration, quoted for the platform's
 	// shell, zsh on macOS and Linux and PowerShell on Windows
-	// (powershell_command()): the executable, "--", then the command line
-	// as a run has it, without the fixed options and without Pinesy's
-	// switches.
+	// (powershell_command()): the executable, "--lua <address>" while the
+	// app's Lua channel is open (lua_channel()), "--", then the command
+	// line as a run has it, without the fixed options. It has none of
+	// Pinesy's other switches.
 	std::string copy_command_line(const std::string &executable, const std::vector<std::string> &arguments, bool debug,
 			bool takes_mouse, bool mouse) const;
 
@@ -892,6 +906,7 @@ private:
 	Platform m_platform;
 	updates::Identity m_identity;
 	Settings m_settings;
+	std::string m_lua_channel;
 	std::optional<Catalogue> m_catalogue;
 };
 

@@ -308,8 +308,14 @@ internal sealed class ConfigurationWindow
 		UpdateActions();
 	}
 
-	// Machine > Lua Channel in every window shows the one channel
-	private void UpdateLuaChannel() => m_luaChannelItem.IsChecked = m_app.Core.LuaChannel;
+	// Machine > Lua Channel in every window shows the one channel, and
+	// the command line shows its switch
+	private void UpdateLuaChannel()
+	{
+		m_luaChannelItem.IsChecked = m_app.Core.LuaChannel;
+		if (m_commandLine != null)
+			m_commandLine.Text = CommandLine();
+	}
 
 	private void UpdateRecentMenu()
 	{

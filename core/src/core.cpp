@@ -235,6 +235,15 @@ std::vector<std::string> Switches::mame_arguments() const
 	return {};
 }
 
+std::vector<std::string> Switches::words() const
+{
+	std::vector<std::string> result;
+	if (paused) result.push_back("--paused");
+	if (paused_pi) result.push_back("--paused-pi");
+	if (!lua.empty()) result.insert(result.end(), { "--lua", lua });
+	return result;
+}
+
 std::string pi_sd_card(const std::vector<std::string> &arguments)
 {
 	std::optional<std::string> image = Arguments::parse(arguments).get("pi");
@@ -358,10 +367,19 @@ std::string powershell_command(const std::string &executable, const std::vector<
 	return line;
 }
 
+void Core::set_lua_channel(bool on)
+{
+	m_lua_channel = on ? m_settings.lua_address : std::string();
+	pinesy_set_lua_channel(m_lua_channel.empty() ? nullptr : m_lua_channel.c_str());
+}
+
 std::string Core::copy_command_line(const std::string &executable, const std::vector<std::string> &arguments, bool debug,
 		bool takes_mouse, bool mouse) const
 {
-	std::vector<std::string> words{ "--" };
+	Switches switches;
+	switches.lua = m_lua_channel;
+	std::vector<std::string> words = switches.words();
+	words.push_back("--");
 	words.insert(words.end(), arguments.begin(), arguments.end());
 	auto pointer = mouse_arguments(takes_mouse, mouse);
 	words.insert(words.end(), pointer.begin(), pointer.end());

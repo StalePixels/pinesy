@@ -569,8 +569,7 @@ AdwPreferencesGroup *ConfigurationWindow::machine_group(const core::Summary &sum
 			m_document.mouse = on;
 			m_modified = true;
 			update_title();
-			if (m_command_line)
-				gtk_label_set_text(GTK_LABEL(m_command_line), command_line().c_str());
+			update_command_line();
 		});
 		adw_preferences_group_add(group, mouse);
 	}
@@ -846,6 +845,12 @@ void ConfigurationWindow::run(bool debug)
 		return;
 	m_app.runner().start(m_app.core(), title(), m_document.arguments, debug, m_document.window_size,
 			takes_mouse(), m_document.mouse, m_document.pi_paused);
+}
+
+void ConfigurationWindow::update_command_line()
+{
+	if (m_command_line)
+		gtk_label_set_text(GTK_LABEL(m_command_line), command_line().c_str());
 }
 
 void ConfigurationWindow::copy_command_line()

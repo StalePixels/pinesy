@@ -122,6 +122,9 @@ internal static unsafe partial class CoreApi
 	public static partial int pinesy_core_run(nint core, string arguments, int debug, int takesMouse, int mouse,
 		int piPaused, PinesyHost* host);
 
+	[LibraryImport(Library)]
+	public static partial void pinesy_core_set_lua_channel(nint core, int on);
+
 	[LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
 	public static partial byte* pinesy_core_copy_command_line(nint core, string executable, string arguments, int debug,
 		int takesMouse, int mouse);

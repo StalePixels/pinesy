@@ -51,6 +51,9 @@ public:
 	// cannot run.
 	void run(bool debug);
 
+	// Shows the command line again, as Copy Command Line gives it now.
+	void update_command_line();
+
 	ConfigurationWindow(const ConfigurationWindow &) = delete;
 	ConfigurationWindow &operator=(const ConfigurationWindow &) = delete;
 	~ConfigurationWindow();

@@ -60,7 +60,7 @@ Machine > Error Viewer opens a window with everything the app has written to std
 
 Machine > Lua Channel opens the Lua channel ([../docs/lua-channel.md](../docs/lua-channel.md)) at the address in Settings, for the running machine and every machine run after it, and shows a check mark while it is open. Choosing it again closes the channel. It starts off at each launch. A new address takes effect the next time the channel is opened. `pinesy-lua`, the channel's client, is in `Contents/MacOS`.
 
-Machine > Copy Command Line copies the headless command for the configuration, quoted for zsh (for PowerShell on Windows): the executable, `--`, then the command line. It is the command line of Run, so it has no switches and no debugger options. Headless mode adds the paths below itself.
+Machine > Copy Command Line copies the headless command for the configuration, quoted for zsh (for PowerShell on Windows): the executable, `--lua <address>` while Machine > Lua Channel is on, `--`, then the command line. It is the command line of Run, so it has no debugger options and no other switches. Headless mode adds the paths below itself.
 
 ## The debugger
 

@@ -11,7 +11,7 @@ Both work headless and in a machine that runs in an app, on every Pinesy app.
 The address is a TCP port on the loopback address, from 1 to 65535, or the path of a Unix domain socket. Only programs on the same computer can connect.
 
 - Headless: the switch `--lua <address>`, before `--`. `Pinesy --lua 23948 -- tbblue -hard1 next.img`.
-- In an app: Machine > Lua Channel. It opens the channel at the address in Settings (23948 by default), for the machine that runs and every machine run after it, until it is turned off. On Windows the address is under Settings > Debugger; in the GNOME app under Preferences > Debugger; in the KDE app under Settings > Configure Pi/Ne-Sy > Debugger. A new address takes effect the next time the channel is turned on.
+- In an app: Machine > Lua Channel. It opens the channel at the address in Settings (23948 by default), for the machine that runs and every machine run after it, until it is turned off. On Windows the address is under Settings > Debugger; in the GNOME app under Preferences > Debugger; in the KDE app under Settings > Configure Pi/Ne-Sy > Debugger. A new address takes effect the next time the channel is turned on. While it is on, the command line that a configuration window shows, and Machine > Copy Command Line gives, opens the channel at the same address, with `--lua`.
 
 The channel listens while a machine runs. When the address cannot be listened on, for example a port that another program holds, the reason goes to stderr (the Error Viewer in an app) and the channel stays closed.
 

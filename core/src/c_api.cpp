@@ -419,6 +419,11 @@ int pinesy_core_run(const pinesy_core *core, const char *arguments, int debug, i
 	return core->core.run(*args, debug != 0, takes_mouse != 0, mouse != 0, pi_paused != 0, host);
 }
 
+void pinesy_core_set_lua_channel(pinesy_core *core, int on)
+{
+	if (core) core->core.set_lua_channel(on != 0);
+}
+
 char *pinesy_core_copy_command_line(const pinesy_core *core, const char *executable, const char *arguments, int debug,
 		int takes_mouse, int mouse)
 {

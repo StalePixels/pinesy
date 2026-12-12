@@ -405,6 +405,6 @@ void Core::setLuaChannel(bool on)
 	if (on == m_luaChannel)
 		return;
 	m_luaChannel = on;
-	pinesy_set_lua_channel(on ? m_luaAddress.toUtf8().constData() : nullptr);
+	pinesy_core_set_lua_channel(m_core, on ? 1 : 0);
 	Q_EMIT luaChannelChanged();
 }

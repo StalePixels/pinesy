@@ -35,6 +35,8 @@ ConfigurationDocument::ConfigurationDocument(QObject *parent)
 	connect(this, &ConfigurationDocument::changed, this, &ConfigurationDocument::commandLineChanged);
 	connect(this, &ConfigurationDocument::summaryChanged, this, &ConfigurationDocument::commandLineChanged);
 	connect(this, &ConfigurationDocument::mouseChanged, this, &ConfigurationDocument::commandLineChanged);
+	// the command line has the Lua channel's switch while it is open
+	connect(Core::instance(), &Core::luaChannelChanged, this, &ConfigurationDocument::commandLineChanged);
 }
 
 QString ConfigurationDocument::title() const

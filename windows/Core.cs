@@ -188,7 +188,7 @@ internal sealed unsafe class Core : IDisposable
 	}
 
 	// The Lua channel is open, for the running machine and the ones that
-	// run after it (pinesy_set_lua_channel()).
+	// run after it (pinesy_core_set_lua_channel()).
 	public bool LuaChannel
 	{
 		get => m_luaChannel;
@@ -197,7 +197,7 @@ internal sealed unsafe class Core : IDisposable
 			if (value == m_luaChannel)
 				return;
 			m_luaChannel = value;
-			Engine.SetLuaChannel(value ? LuaAddress : null);
+			CoreApi.pinesy_core_set_lua_channel(m_core, value ? 1 : 0);
 			LuaChannelChanged?.Invoke();
 		}
 	}

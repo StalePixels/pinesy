@@ -109,7 +109,7 @@ Run with Debugger starts the stubs; Run does not. The Debugger settings have:
 - The Pi GDB port. A run with the debugger gets a Pi stub on this port when the configuration has a Pi SD card.
 - Start paused: the Next waits at its first instruction, as with `--paused`.
 
-The configuration window shows "Pi starts paused" next to the Pi's SD card, when the configuration has one. It works as `--paused-pi`. Copy Command Line gives the command line of Run, without the debugger: it has no switches and no debugger options.
+The configuration window shows "Pi starts paused" next to the Pi's SD card, when the configuration has one. It works as `--paused-pi`. Copy Command Line gives the command line of Run, without the debugger: it has no debugger options, and no switches except `--lua` while Machine > Lua Channel is on.
 
 The machine window shows a Continue button while the Next is stopped in MAME's debugger, or the Pi waits: at its first instruction, or stopped by its GDB stub. It continues both. A GDB client that has the Next or the Pi stopped is not told. A client of the Next finds the Next running when it next asks.
 

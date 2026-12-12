@@ -450,10 +450,18 @@ char *pinesy_core_run_command_line(const pinesy_core *core, const char *argument
 int pinesy_core_run(const pinesy_core *core, const char *arguments, int debug, int takes_mouse, int mouse,
 		int pi_paused, const pinesy_host *host);
 
+// Opens the app's Lua channel at the settings' luaAddress when on is not
+// 0, or closes it, for the machine that runs and every machine run after
+// it (pinesy_set_lua_channel() in pinesy.h). The address stays as it was
+// when the channel opened, until it is closed. Copy Command Line gives
+// the channel's switch while it is open (pinesy_core_copy_command_line).
+void pinesy_core_set_lua_channel(pinesy_core *core, int on);
+
 // The headless command for a configuration, as Copy Command Line gives
-// it: the executable, "--", the configuration, the mouse option, then
-// the debugger options when debug is not 0. It has none of Pinesy's
-// switches. takes_mouse and mouse are as for
+// it: the executable, "--lua <address>" while the app's Lua channel is
+// open (pinesy_core_set_lua_channel), "--", the configuration, the mouse
+// option, then the debugger options when debug is not 0. It has none of
+// Pinesy's other switches. takes_mouse and mouse are as for
 // pinesy_core_run_command_line(). Headless mode adds the fixed options
 // itself.
 //
