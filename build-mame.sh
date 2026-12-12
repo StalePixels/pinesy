@@ -3,21 +3,20 @@
 # Build libmame_pinesy (.dylib on macOS, .so on Linux, .dll on Windows)
 # with the machines listed in build-mame.conf.
 #
-# Usage: build-mame.sh [--qt | --gtk | --windows] [NAME=value ...]
+# Usage: build-mame.sh [--gtk | --windows] [NAME=value ...]
 #
-# Each NAME=value goes to make (for example QT_HOME=/usr). Anything
-# else is refused.
+# Each NAME=value goes to make (for example SOURCES=...). Anything else
+# is refused.
 #
-# --qt (Linux only) builds libmame_pinesy_qt.so instead: the same engine
-# with MAME's Qt debugger, for the KDE front end. It has its own build
-# folder, mame/build-qt.
+# On Linux, the plain build is the KDE front end's engine, whose
+# debugger windows the app draws (engine/osd/debughost.cpp).
 #
 # --gtk (Linux only) builds libmame_pinesy_gtk.so instead: the same
 # engine with the GTK debugger from debuggers/gtk, for the GNOME front
 # end. It has its own build folder, mame/build-gtk. pinesy.lua chooses
 # this build from PINESY_DEBUG_GTK=1 in the environment.
 #
-# The libraries never share objects, because GENie does not recompile
+# The two libraries never share objects, because GENie does not recompile
 # when only a define changes. All of them link the one QEMU build in
 # mame/build/qemu.
 #
@@ -37,13 +36,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 mame=$here/mame
 conf=$here/build-mame.conf
 
-qt=0
 gtk=0
 windows=0
-if [ "$1" = "--qt" ]; then
-	qt=1
-	shift
-elif [ "$1" = "--gtk" ]; then
+if [ "$1" = "--gtk" ]; then
 	gtk=1
 	shift
 elif [ "$1" = "--windows" ]; then
@@ -58,8 +53,8 @@ case "$(uname -s)" in
 	MINGW*) windows=1 ;;
 	*) [ $windows = 0 ] || cross=x86_64-w64-mingw32- ;;
 esac
-if [ $windows = 1 ] && { [ $qt = 1 ] || [ $gtk = 1 ]; }; then
-	echo "build-mame: --qt and --gtk are for Linux only" >&2
+if [ $windows = 1 ] && [ $gtk = 1 ]; then
+	echo "build-mame: --gtk is for Linux only" >&2
 	exit 1
 fi
 
@@ -71,7 +66,7 @@ for arg in "$@"; do
 		[A-Za-z_]*=*) ;;
 		*)
 			echo "build-mame: unknown argument: $arg" >&2
-			echo "usage: build-mame.sh [--qt | --gtk | --windows] [NAME=value ...]" >&2
+			echo "usage: build-mame.sh [--gtk | --windows] [NAME=value ...]" >&2
 			exit 1
 			;;
 	esac
@@ -91,14 +86,9 @@ if [ "$(uname -s)" != Darwin ] || [ $windows = 1 ]; then
 		exit 1
 	fi
 	flavour=plain
-	[ $qt = 1 ] && flavour=qt
 	[ $gtk = 1 ] && flavour=gtk
 	[ $windows = 1 ] && flavour=windows
-	qt_home=""
-	for arg in "$@"; do
-		case "$arg" in QT_HOME=*) qt_home=${arg#QT_HOME=} ;; esac
-	done
-	report=$(cmake -DFLAVOUR=$flavour -DQT_HOME="$qt_home" -DCROSS="$cross" -P "$here/cmake/PinesyEngineCheck.cmake" 2>&1)
+	report=$(cmake -DFLAVOUR=$flavour -DCROSS="$cross" -P "$here/cmake/PinesyEngineCheck.cmake" 2>&1)
 	if [ -n "$report" ]; then
 		printf '%s\n' "$report" >&2
 		exit 1
@@ -171,8 +161,8 @@ fi
 extra=()
 case "$(uname -s)" in
 	Darwin)
-		if [ $qt = 1 ] || [ $gtk = 1 ]; then
-			echo "build-mame: --qt and --gtk are for Linux only" >&2
+		if [ $gtk = 1 ]; then
+			echo "build-mame: --gtk is for Linux only" >&2
 			exit 1
 		fi
 		jobs=$(sysctl -n hw.ncpu)
@@ -181,14 +171,9 @@ case "$(uname -s)" in
 	*)
 		jobs=$(nproc)
 		archopts="-march=native -fPIC"
-		if [ $qt = 1 ]; then
-			extra=(USE_QTDEBUG=1 BUILDDIR=build-qt)
-		elif [ $gtk = 1 ]; then
-			extra=(USE_QTDEBUG=0 BUILDDIR=build-gtk)
+		if [ $gtk = 1 ]; then
+			extra=(BUILDDIR=build-gtk)
 			export PINESY_DEBUG_GTK=1
-		else
-			# no Qt in the engine: the GTK front end must not load it
-			extra=(USE_QTDEBUG=0)
 		fi
 		;;
 esac

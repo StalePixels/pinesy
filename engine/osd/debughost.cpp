@@ -4,11 +4,13 @@
 //
 //  debughost.cpp - MAME's debugger, with windows the host draws
 //
-//  The debugger module "windows" on Windows and macOS: the host
-//  app makes the debugger's windows, and draws MAME's debug views
-//  in them through the C interface in pinesy.h (pinesy_debug_*).
-//  A view is MAME's own debug_view: a grid of characters with
-//  attributes, which every MAME debugger draws.
+//  The debugger module "windows" on Windows, macOS and Linux: the
+//  host app makes the debugger's windows, and draws MAME's debug
+//  views in them through the C interface in pinesy.h
+//  (pinesy_debug_*). A view is MAME's own debug_view: a grid of
+//  characters with attributes, which every MAME debugger draws. On
+//  Linux the KDE app is the host; the engine with the GTK debugger
+//  (PINESY_DEBUG_GTK) leaves this module out.
 //
 //  MAME's own Win32 debugger needs the Windows OSD's build, so
 //  the engine leaves out src/osd/modules/debugger/debugwin.cpp
@@ -29,7 +31,9 @@
 //  and again. The first call of a stop tells the host; each call
 //  runs the host's events, then waits for more for up to 10 ms,
 //  so a stopped machine takes no CPU time: on Windows for a
-//  message, on macOS for the main run loop's next source.
+//  message, on macOS for the main run loop's next source. On
+//  Linux the engine knows nothing of the host's toolkit, so the
+//  host's pump does the wait.
 //
 //============================================================
 

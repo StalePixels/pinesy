@@ -1,6 +1,6 @@
 # Pi/Ne-Sy for KDE Plasma
 
-The KDE Plasma front end for Pi/Ne-Sy. It is a Qt 6 and KDE Frameworks 6 app with a Kirigami (QML) user interface. It links `libpinesy`, the core library in `../core`, and the engine `libmame_pinesy_qt.so`, the MAME library built from `../mame` with the `pinesy` OSD and MAME's Qt debugger.
+The KDE Plasma front end for Pi/Ne-Sy. It is a Qt 6 and KDE Frameworks 6 app with a Kirigami (QML) user interface. It links `libpinesy`, the core library in `../core`, and the engine `libmame_pinesy.so`, the MAME library built from `../mame` with the `pinesy` OSD.
 
 The app holds only the user interface. Every rule (the machine list, configurations, `.pinesy` files, MAME's paths, the settings, the copied command line and headless mode) comes from the core. `../app/README.md` describes those rules.
 
@@ -83,11 +83,21 @@ One machine runs at a time. While it runs, configurations cannot be changed, and
 ### Settings
 
 - General: extra ROM folders, and the folder where MAME keeps its files. A folder with `;` in its path cannot be a ROM folder.
-- Debugger: what Run with Debugger uses. The choices are the core's: MAME's debugger windows, or the GDB remote stub with its port (23946 by default, from 1 to 65535). The engine is built with MAME's Qt debugger, so MAME's own choice for its debugger windows is the Qt debugger. Its windows use the app's `QApplication`, and the app's windows stay live while the debugger has the machine stopped. The page also has the Pi GDB port (23947 by default) and Start paused.
+- Debugger: what Run with Debugger uses. The choices are the core's: the debugger's windows ("The debugger", below), or the GDB remote stub with its port (23946 by default, from 1 to 65535). The page also has the Pi GDB port (23947 by default) and Start paused.
 
 The configuration window has a "Pi starts paused" check box under the Pi's SD card, when the configuration has one. The machine window shows a Continue button at its top right while the Next is stopped in MAME's debugger or the Pi waits. `../app/README.md` ("The debugger") and `../docs/gdb.md` describe both.
 
 Settings apply as they change.
+
+### The debugger
+
+With "Debugger windows" in Settings, and in a command-line run with `-debug`, the debugger is the app's own, in Qt Widgets windows (`src/debugger`). The engine's debugger module `windows` hands its stops to the app (`pinesy_set_debugger_host()`), and the app draws MAME's own debug views, grids of characters, through the engine's C calls ([../engine/README.md](../engine/README.md), "Debugger windows"). The code is MAME's Qt debugger (`../mame/src/osd/modules/debugger/qt`), the reference for Pinesy's debuggers, moved from MAME's internals onto those C calls, window by window and control by control: the console, with the processor and dasm docks, which resize, float and hide; memory, disassembly, error log, points, devices and device windows; the Images menu; the views' context menus; and the command and address histories. The views' colours come from the application's palette, as in the Qt debugger.
+
+Besides what the Qt debugger has, Debug > Break (Ctrl+Break, which a PC keyboard sends as Ctrl+Pause) stops the running machine in the debugger, as in Pinesy's other debuggers. A floating dock's window shows and hides with the console, and takes the console's keys.
+
+The windows' layout goes in MAME's debugger configuration, as MAME's own debuggers keep theirs, with the attributes of Pinesy's own for the docks that the other apps use ([../engine/README.md](../engine/README.md) lists them). A window's place and size are its contents', in Qt's device-independent pixels. Wayland gives an app no window places, so there the windows and floating docks open where the compositor puts them, and a floating dock's place is not saved.
+
+While the machine is stopped, the engine calls the app's pump, which runs Qt's events and then waits for more, for up to 10 ms, so a stopped machine takes no CPU time. While it runs, the views are drawn again about 20 times a second.
 
 ## Headless mode
 
@@ -97,7 +107,7 @@ Any arguments make the executable run MAME with them and no app user interface, 
 <build-dir>/bin/pinesy-kde -- tbblue -video none -sound none -seconds_to_run 10
 ```
 
-A run that starts a machine without `-video none` gets its own window, as in a run from the app, and closing it stops the machine. Qt sees only the program name, so no MAME option reaches it. Any other run, such as one with `-video none` or a MAME command like `-listxml` or `-showconfig`, has no window and does not start Qt: `pinesy_core_headless_window()` asks MAME's own parser whether the command line starts a machine.
+A run that starts a machine without `-video none` gets its own window, as in a run from the app, and closing it stops the machine. Qt sees only the program name, so no MAME option reaches it. A run with the debugger's windows (`-debug`, without `-debugger none` or `gdbstub`) starts Qt for them, also with `-video none`. Any other run, such as one with `-video none` or a MAME command like `-listxml` or `-showconfig`, has no window and does not start Qt: `pinesy_core_headless_window()` asks MAME's own parser whether the command line starts a machine.
 
 ## Desktop file and MIME type
 

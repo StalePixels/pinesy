@@ -290,7 +290,8 @@ int pinesy_list_machines(pinesy_text_fn fn, void *context);
 int pinesy_describe(int argc, const char *const argv[], pinesy_text_fn fn, void *context);
 
 //------------------------------------------------------------
-//  The debugger, with windows the host draws (Windows and macOS)
+//  The debugger, with windows the host draws (Windows, macOS and the
+//  KDE app on Linux)
 //
 //  With -debug and the debugger "windows", the engine's debugger
 //  module hands its stops to the host, and the host draws MAME's
@@ -307,8 +308,10 @@ typedef struct pinesy_debugger_host
 	// 1 for the machine's first stop. The host shows its windows.
 	void (*stop)(void *context, int first);
 
-	// Runs the host's pending events, while a CPU is stopped. The
-	// engine then waits for more, for up to 10 ms.
+	// Runs the host's pending events, while a CPU is stopped. On
+	// Windows and macOS the engine then waits for more, for up to 10
+	// ms. On Linux the engine cannot wait on the host's toolkit, so the
+	// host waits here, for up to 10 ms, when no event is pending.
 	pinesy_pump_fn pump;
 
 	// The machine runs on: views may have changed. Comes often; may be

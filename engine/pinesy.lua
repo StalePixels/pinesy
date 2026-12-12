@@ -18,15 +18,19 @@
 --   libmame_pinesy.dylib or libmame_pinesy.so, with the C interface
 --   in include/pinesy.h. On Windows, osd/hostwindows.cpp hands each
 --   frame to the host and the result is libmame_pinesy.dll, without
---   the nextpi card's Pi. On Linux, USE_QTDEBUG=1 builds MAME's
---   Qt debugger in, and the library is libmame_pinesy_qt.so. With
---   PINESY_DEBUG_GTK=1 in the environment, the GTK debugger in
---   ../debuggers/gtk is built in instead, and the library is
---   libmame_pinesy_gtk.so.
+--   the nextpi card's Pi. The engine never builds MAME's Qt
+--   debugger: the host draws the debugger's windows
+--   (osd/debughost.cpp). With PINESY_DEBUG_GTK=1 in the environment,
+--   the Linux engine has the GTK debugger in ../debuggers/gtk
+--   instead, and the library is libmame_pinesy_gtk.so.
 --
 ---------------------------------------------------------------------------
 
 dofile(MAME_DIR .. "scripts/src/osd/modules.lua")
+
+-- modules.lua turns MAME's Qt debugger on for Linux when the make
+-- command does not say; the engine never has it
+_OPTIONS["USE_QTDEBUG"] = "0"
 
 -- the host owns the view, so there is no OpenGL window for the
 -- OpenGL renderer to draw in; frames are software-rendered
@@ -45,13 +49,11 @@ function maintargetosdoptions(_target,_subtarget)
 
 	kind "SharedLib"
 
-	-- on Linux the libraries with the Qt or GTK debugger have their own
-	-- names, so they can sit next to the one without either
+	-- on Linux the library with the GTK debugger has its own name, so
+	-- it can sit next to the one without it
 	local libname = "mame_pinesy"
 	if PINESY_DEBUG_GTK then
 		libname = "mame_pinesy_gtk"
-	elseif not PINESY_MACOS and _OPTIONS["USE_QTDEBUG"]=="1" then
-		libname = "mame_pinesy_qt"
 	end
 	targetname(libname)
 
@@ -140,6 +142,7 @@ if PINESY_MACOS then
 	}
 end
 
+-- MAME's main.lua links this project; without USE_QTDEBUG it is empty
 project ("qtdbg_" .. _OPTIONS["osd"])
 	uuid (os.uuid("qtdbg_" .. _OPTIONS["osd"]))
 	kind (LIBTYPE)
@@ -271,7 +274,7 @@ project ("osd_" .. _OPTIONS["osd"])
 	removefiles {
 		MAME_DIR .. "src/osd/modules/monitor/monitor_mac.cpp",
 	}
-	if PINESY_WINDOWS or PINESY_MACOS then
+	if not PINESY_DEBUG_GTK then
 		-- debughost.cpp defines DEBUG_WINDOWS: the debugger whose windows
 		-- the host draws; on macOS it also defines DEBUG_OSX, MAME's Cocoa
 		-- debugger, which the engine does not build
@@ -305,6 +308,13 @@ project ("osd_" .. _OPTIONS["osd"])
 			MAME_DIR .. "../engine/osd/linuxmain.cpp",
 			MAME_DIR .. "../engine/osd/linuxmodules.cpp",
 		}
+		-- the debugger whose windows the KDE app draws; the GNOME app's
+		-- engine has the GTK debugger in its place
+		if not PINESY_DEBUG_GTK then
+			files {
+				MAME_DIR .. "../engine/osd/debughost.cpp",
+			}
+		end
 	end
 
 	if PINESY_DEBUG_GTK then

@@ -19,7 +19,7 @@ For the GNOME app:
 
 For the KDE app:
 
-- Qt 6.8 or later: the development files for the Qt modules qtbase (Core, DBus, Gui, Network, Widgets) and qtdeclarative (Qml, Quick, QuickControls2), and `qmake6` on the `PATH`
+- Qt 6.8 or later: the development files for the Qt modules qtbase (Core, DBus, Gui, Network, Widgets) and qtdeclarative (Qml, Quick, QuickControls2)
 - extra-cmake-modules (CMake calls it ECM)
 - KDE Frameworks 6.8 or later: Kirigami, KConfig, KCoreAddons and KI18n
 
@@ -50,14 +50,6 @@ GSETTINGS_SCHEMA_DIR=build/gtk/schemas build/gtk/pinesy
 
 ```sh
 ./build.sh kde
-```
-
-If your Qt has no `qmake6`, build in steps and give Qt's install prefix:
-
-```sh
-./build-mame.sh --qt QT_HOME=<prefix>
-cmake -S kde -B build/kde
-cmake --build build/kde
 ```
 
 Run it:

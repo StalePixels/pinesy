@@ -3,6 +3,7 @@
 // app, which keeps its stderr for the Error Viewer.
 
 #include "core.h"
+#include "debugger/debugger.h"
 #include "desktopservice.h"
 #include "errorviewer.h"
 #include "headless.h"
@@ -70,6 +71,7 @@ int main(int argc, char **argv)
 	QGuiApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("com.stalepixels.pinesy.kde")));
 
 	createCore();
+	Debugger::install();
 
 	QQmlApplicationEngine engine;
 	KLocalization::setupLocalizedContext(&engine);

@@ -1,7 +1,7 @@
 # Checks, before the engine build starts, that this system has what
 # build-mame.sh needs. Run as a script:
 #
-#   cmake -DFLAVOUR=<plain|gtk|qt> -P PinesyEngineCheck.cmake
+#   cmake -DFLAVOUR=<plain|gtk> -P PinesyEngineCheck.cmake
 #   cmake -DFLAVOUR=windows [-DCROSS=<prefix>] -P PinesyEngineCheck.cmake
 #
 # The second is the Windows build: in an MSYS2 UCRT64 shell, or, with
@@ -50,8 +50,6 @@ endif()
 set(_modules "GLib|glib-2.0" "ALSA|alsa" "PulseAudio|libpulse" "PipeWire|libpipewire-0.3")
 if(FLAVOUR STREQUAL "gtk")
 	list(APPEND _modules "GTK 4|gtk4")
-elseif(FLAVOUR STREQUAL "qt")
-	list(APPEND _modules "Qt 6 Widgets|Qt6Widgets")
 endif()
 foreach(_module IN LISTS _modules)
 	string(REPLACE "|" ";" _module "${_module}")
@@ -62,13 +60,6 @@ foreach(_module IN LISTS _modules)
 		list(APPEND _missing "${_what} development files|${_name}.pc|0")
 	endif()
 endforeach()
-
-if(FLAVOUR STREQUAL "qt")
-	find_program(_qmake6 qmake6)
-	if(NOT _qmake6 AND NOT QT_HOME)
-		list(APPEND _missing "qmake6|/usr/bin/qmake6|0")
-	endif()
-endif()
 
 if(_missing)
 	pinesy_missing_message(_message "engine" ${_missing})

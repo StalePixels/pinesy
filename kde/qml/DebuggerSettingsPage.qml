@@ -16,7 +16,7 @@ Kirigami.ScrollablePage {
 
         QQC2.RadioButton {
             Kirigami.FormData.label: i18nc("@label", "Run with Debugger uses:")
-            text: i18nc("@option:radio", "MAME's Qt debugger windows")
+            text: i18nc("@option:radio", "Debugger windows")
             QQC2.ButtonGroup.group: debuggerGroup
             checked: Core.debugger === "windows"
             onToggled: if (checked) Core.debugger = "windows"

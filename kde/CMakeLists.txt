@@ -47,8 +47,13 @@ endif()
 # The core, with the engine it links. It is added before the KDE compiler
 # settings, which turn off C++ exceptions, so it builds with its own flags.
 set(PINESY_CORE_TESTS OFF CACHE BOOL "Build the core's tests")
-# The engine with MAME's Qt debugger, built by ../build-mame.sh --qt.
-set(PINESY_ENGINE_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../mame/libmame_pinesy_qt.so" CACHE FILEPATH "The engine library, libmame_pinesy_qt")
+# The engine is libmame_pinesy.so, built by ../build-mame.sh; the app
+# draws the debugger's windows (src/debugger). A build folder can still
+# name libmame_pinesy_qt.so, an engine with MAME's own Qt debugger and
+# without the debugger host, which the app cannot link.
+if(PINESY_ENGINE_LIBRARY MATCHES "libmame_pinesy_qt\\.so$")
+	unset(PINESY_ENGINE_LIBRARY CACHE)
+endif()
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../core" core)
 
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
@@ -110,7 +115,27 @@ add_executable(pinesy-kde
 	src/runwindow.cpp
 	src/runwindow.h
 	src/updates.cpp
-	src/updates.h)
+	src/updates.h
+	src/debugger/breakpointswindow.cpp
+	src/debugger/breakpointswindow.h
+	src/debugger/dasmwindow.cpp
+	src/debugger/dasmwindow.h
+	src/debugger/debugger.cpp
+	src/debugger/debugger.h
+	src/debugger/debuggerview.cpp
+	src/debugger/debuggerview.h
+	src/debugger/deviceinformationwindow.cpp
+	src/debugger/deviceinformationwindow.h
+	src/debugger/deviceswindow.cpp
+	src/debugger/deviceswindow.h
+	src/debugger/logwindow.cpp
+	src/debugger/logwindow.h
+	src/debugger/mainwindow.cpp
+	src/debugger/mainwindow.h
+	src/debugger/memorywindow.cpp
+	src/debugger/memorywindow.h
+	src/debugger/windowqt.cpp
+	src/debugger/windowqt.h)
 
 qt_add_qml_module(pinesy-kde
 	URI Pinesy

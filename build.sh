@@ -61,7 +61,7 @@ case "$(uname -s)" in
 				;;
 			kde)
 				./build-gdb.sh --check
-				./build-mame.sh --qt
+				./build-mame.sh
 				cmake -S kde -B build/kde
 				cmake --build build/kde --parallel "$(nproc)"
 				./build-gdb.sh
