@@ -70,9 +70,10 @@ fi
 [ $check_only = 0 ] || exit 0
 
 # vendor/gdb is not fetched with the other submodules (.gitmodules sets
-# update = none for it), so ask for it by name. It is a shallow checkout
-# of the tag this repo pins.
-if [ -e "$here/.git" ]; then
+# update = none for it), so ask for it by name when its folder is empty. It
+# is a shallow checkout of the tag this repo pins. A checkout that is there
+# is built as it is and never moved.
+if [ -e "$here/.git" ] && [ -z "$(ls -A "$src" 2>/dev/null)" ]; then
 	git -C "$here" submodule update --init --checkout vendor/gdb
 fi
 

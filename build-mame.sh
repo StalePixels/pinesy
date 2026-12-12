@@ -105,12 +105,25 @@ if [ "$(uname -s)" != Darwin ] || [ $windows = 1 ]; then
 	fi
 fi
 
-# mame, qemu and vendor/rpi-utils build at the commits this repo pins.
-# A pull moves the pins, not the checkouts, so put each submodule on its
-# pin first. Not --recursive: qemu's own submodules are firmware sources
-# that this build does not use.
+# mame, qemu and vendor/rpi-utils: a submodule with an empty folder is
+# fetched at the commit this repo pins. A submodule that is checked out is
+# built as it is, whatever its commit and its uncommitted changes, and is
+# never moved; when its commit is not the pin, one line says so. After a
+# pull, `git submodule update --init` puts them on the new pins. Not
+# --recursive: qemu's own submodules are firmware sources that this build
+# does not use.
 if [ -e "$here/.git" ]; then
-	git -C "$here" submodule update --init
+	for sub in mame qemu vendor/rpi-utils; do
+		if [ -z "$(ls -A "$here/$sub" 2>/dev/null)" ]; then
+			git -C "$here" submodule update --init -- "$sub"
+			continue
+		fi
+		pin=$(git -C "$here" ls-tree HEAD -- "$sub" | awk '{print $3}')
+		head=$(git -C "$here/$sub" rev-parse HEAD 2>/dev/null || true)
+		if [ -n "$pin" ] && [ "$head" != "$pin" ]; then
+			echo "build-mame: $sub is at ${head:0:11}, not its pin ${pin:0:11}; building it as it is"
+		fi
+	done
 fi
 
 if [ ! -f "$mame/makefile" ]; then
