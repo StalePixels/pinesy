@@ -83,6 +83,12 @@ internal static unsafe partial class Engine
 	[LibraryImport(Library, EntryPoint = "pinesy_continue")]
 	public static partial int Continue();
 
+	[LibraryImport(Library, EntryPoint = "pinesy_set_lua_channel", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial void SetLuaChannel(string? address);
+
+	[LibraryImport(Library, EntryPoint = "pinesy_lua_channel_valid", StringMarshalling = StringMarshalling.Utf8)]
+	public static partial int LuaChannelValid(string address);
+
 	[LibraryImport(Library, EntryPoint = "pinesy_key")]
 	public static partial void Key(int keycode, int down);
 

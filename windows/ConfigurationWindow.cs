@@ -38,6 +38,7 @@ internal sealed class ConfigurationWindow
 	private readonly List<MenuFlyoutItem> m_runItems = [];
 	private readonly MenuFlyoutItem m_copyItem;
 	private readonly MenuFlyoutItem m_clearNvramItem;
+	private readonly ToggleMenuFlyoutItem m_luaChannelItem;
 	private readonly MenuFlyoutItem m_pointerItem;
 	private readonly List<MenuFlyoutItem> m_whileRunning = [];
 	private TextBlock? m_commandLine;
@@ -124,6 +125,9 @@ internal sealed class ConfigurationWindow
 		machine.Items.Add(new MenuFlyoutSeparator());
 		m_clearNvramItem = Item("Clear NVRAM…", () => ClearNvram());
 		machine.Items.Add(m_clearNvramItem);
+		m_luaChannelItem = new ToggleMenuFlyoutItem { Text = "Lua Channel", IsChecked = m_app.Core.LuaChannel };
+		m_luaChannelItem.Click += (_, _) => m_app.Core.LuaChannel = m_luaChannelItem.IsChecked;
+		machine.Items.Add(m_luaChannelItem);
 		machine.Items.Add(new MenuFlyoutSeparator());
 		m_copyItem = Item("Copy Command Line", CopyCommandLine, VirtualKey.C, VirtualKeyModifiers.Shift);
 		machine.Items.Add(m_copyItem);
@@ -198,10 +202,12 @@ internal sealed class ConfigurationWindow
 		{
 			m_app.Runner.Changed -= OnRunnerChanged;
 			m_app.Core.RecentChanged -= UpdateRecentMenu;
+			m_app.Core.LuaChannelChanged -= UpdateLuaChannel;
 			s_windows.Remove(Window);
 		};
 		m_app.Runner.Changed += OnRunnerChanged;
 		m_app.Core.RecentChanged += UpdateRecentMenu;
+		m_app.Core.LuaChannelChanged += UpdateLuaChannel;
 		m_app.Track(Window);
 
 		UpdateRecentMenu();
@@ -301,6 +307,9 @@ internal sealed class ConfigurationWindow
 			Refresh();
 		UpdateActions();
 	}
+
+	// Machine > Lua Channel in every window shows the one channel
+	private void UpdateLuaChannel() => m_luaChannelItem.IsChecked = m_app.Core.LuaChannel;
 
 	private void UpdateRecentMenu()
 	{

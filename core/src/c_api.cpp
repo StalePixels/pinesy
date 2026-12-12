@@ -11,6 +11,8 @@
 #include "pinesy_core.hpp"
 #include "internal.hpp"
 
+#include "pinesy.h"
+
 #include <cstdlib>
 #include <cstring>
 
@@ -136,6 +138,8 @@ int pinesy_core_set_settings(pinesy_core *core, const char *settings_json)
 		try { settings.update_checks = v->boolean(); } catch (const json::Error &) {}
 	if (const json::Value *v = root.find("ignoredBuild"))
 		try { settings.ignored_build = v->string(); } catch (const json::Error &) {}
+	if (const json::Value *v = root.find("luaAddress"))
+		try { if (pinesy_lua_channel_valid(v->string().c_str())) settings.lua_address = v->string(); } catch (const json::Error &) {}
 	core->core.set_settings(std::move(settings));
 	return 0;
 }
@@ -152,7 +156,8 @@ char *pinesy_core_settings(const pinesy_core *core)
 		{ "startPaused", s.start_paused },
 		{ "piGdbPort", s.pi_gdb_port },
 		{ "updateChecks", s.update_checks },
-		{ "ignoredBuild", s.ignored_build } });
+		{ "ignoredBuild", s.ignored_build },
+		{ "luaAddress", s.lua_address } });
 }
 
 char *pinesy_core_data_folder(const pinesy_core *core)

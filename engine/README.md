@@ -39,6 +39,12 @@ On Windows, `pinesy-pi.exe` is found beside the engine library, or in `build-win
 
 The card starts a Pi when its image loads, and stops it when the image unloads, except for a hard reset, which keeps the Pi that runs. The engine also stops the Pi when a run ends. `pinesy-pi` stops QEMU and exits when its control socket ends: when the engine closes it, or when the engine's process ends in any way, a crash or `kill -9` included, as the system then closes the socket. The engine stops only the process it started: it closes the socket, waits up to 3 seconds, then kills that process.
 
+## The Lua channel
+
+`osd/luachannel.cpp` is the Lua channel's transport ([../docs/lua-channel.md](../docs/lua-channel.md)): a socket on the loopback address or a Unix domain socket, which `pinesy_set_lua_channel()` opens. It never blocks and has no thread. The OSD gives each machine's Lua state the table `_pinesy_channel` when the machine starts, and the Pinesy plugin (`../plugins/pinesy`) polls it from MAME's periodic Lua callback and runs the chunks. On Windows it uses Winsock, with `afunix.h` for a socket path. The channel closes when a run ends and opens again in the next run.
+
+MAME's debugger `none` runs the machine on at every stop. With the channel open, Pinesy's OSD holds the stop instead and runs the host's events while it waits (`wait_for_debugger` in `osd/pinesymain.cpp`), so a chunk sees the machine stopped until a chunk runs it on.
+
 ## Debugger windows
 
 On Linux, a build without debugger windows links neither GTK nor Qt. `build-mame.sh --gtk` builds `libmame_pinesy_gtk.so`, with the GTK debugger in `../debuggers/gtk`, a GTK port of MAME's Qt debugger. `build-mame.sh --qt` builds `libmame_pinesy_qt.so`, with MAME's Qt debugger, which shares the KDE app's `QApplication`.

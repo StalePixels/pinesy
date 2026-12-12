@@ -42,7 +42,7 @@ Machine > Copy Command Line gives a command for PowerShell, with `Pinesy.com` an
 
 ## Files and folders
 
-- The program folder holds `Pinesy.exe`, `Pinesy.com`, the engine, the core, `pinesy-pi.exe`, `gdb-pinesy.exe` and `objcopy-pinesy.exe` ([../docs/gdb.md](../docs/gdb.md)), the DLLs they need, and `resources`, with the bundled ROM sets and MAME's support folders.
+- The program folder holds `Pinesy.exe`, `Pinesy.com`, the engine, the core, `pinesy-pi.exe`, `gdb-pinesy.exe` and `objcopy-pinesy.exe` ([../docs/gdb.md](../docs/gdb.md)), `pinesy-lua.exe` ([../docs/lua-channel.md](../docs/lua-channel.md)), the DLLs they need, and `resources`, with the bundled ROM sets, MAME's support folders and Pinesy's plugins.
 - The data folder, where MAME keeps its files, is `%LOCALAPPDATA%\Pinesy` by default.
 - The app's settings and its list of recent configurations are in `%APPDATA%\Pinesy\settings.json`. A configuration that is opened or saved also goes to the shell's recent documents, which the taskbar's jump list shows.
 

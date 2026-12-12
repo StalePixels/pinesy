@@ -1,5 +1,7 @@
 #include "core.h"
 
+#include "pinesy.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -217,6 +219,7 @@ void Core::loadSettings()
 	m_gdbPort = debugger.readEntry("gdbPort", int(PINESY_CORE_DEFAULT_GDB_PORT));
 	m_piGdbPort = debugger.readEntry("piGdbPort", int(PINESY_CORE_DEFAULT_PI_GDB_PORT));
 	m_startPaused = debugger.readEntry("startPaused", false);
+	m_luaAddress = debugger.readEntry("luaAddress", QStringLiteral(PINESY_CORE_DEFAULT_LUA_ADDRESS));
 	const KConfigGroup updates = settingsGroup("Updates");
 	m_updateChecks = updates.readEntry("updateChecks", true);
 	m_ignoredBuild = updates.readEntry("ignoredBuild", QString());
@@ -232,6 +235,7 @@ void Core::storeSettings()
 	debugger.writeEntry("gdbPort", m_gdbPort);
 	debugger.writeEntry("piGdbPort", m_piGdbPort);
 	debugger.writeEntry("startPaused", m_startPaused);
+	debugger.writeEntry("luaAddress", m_luaAddress);
 	KConfigGroup updates = settingsGroup("Updates");
 	updates.writeEntry("updateChecks", m_updateChecks);
 	updates.writeEntry("ignoredBuild", m_ignoredBuild);
@@ -251,6 +255,7 @@ void Core::applySettings()
 	settings.insert(QLatin1String("startPaused"), m_startPaused);
 	settings.insert(QLatin1String("updateChecks"), m_updateChecks);
 	settings.insert(QLatin1String("ignoredBuild"), m_ignoredBuild);
+	settings.insert(QLatin1String("luaAddress"), m_luaAddress);
 	pinesy_core_set_settings(m_core, QJsonDocument(settings).toJson(QJsonDocument::Compact).constData());
 
 	const QJsonObject used = QJsonDocument::fromJson(take(pinesy_core_settings(m_core))).object();
@@ -258,6 +263,7 @@ void Core::applySettings()
 	m_gdbPort = used.value(QLatin1String("gdbPort")).toInt();
 	m_piGdbPort = used.value(QLatin1String("piGdbPort")).toInt();
 	m_startPaused = used.value(QLatin1String("startPaused")).toBool();
+	m_luaAddress = used.value(QLatin1String("luaAddress")).toString();
 	Q_EMIT settingsChanged();
 }
 
@@ -383,4 +389,22 @@ void Core::setStartPaused(bool paused)
 	m_startPaused = paused;
 	storeSettings();
 	applySettings();
+}
+
+void Core::setLuaAddress(const QString &address)
+{
+	if (address == m_luaAddress || !pinesy_lua_channel_valid(address.toUtf8().constData()))
+		return;
+	m_luaAddress = address;
+	storeSettings();
+	applySettings();
+}
+
+void Core::setLuaChannel(bool on)
+{
+	if (on == m_luaChannel)
+		return;
+	m_luaChannel = on;
+	pinesy_set_lua_channel(on ? m_luaAddress.toUtf8().constData() : nullptr);
+	Q_EMIT luaChannelChanged();
 }

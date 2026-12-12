@@ -153,7 +153,7 @@ internal sealed unsafe class Core : IDisposable
 	{
 		var settings = new JsonObject();
 		foreach (string key in new[] { "romFolders", "dataFolder", "debugger", "gdbPort", "piGdbPort", "startPaused",
-			"updateChecks", "ignoredBuild" })
+			"updateChecks", "ignoredBuild", "luaAddress" })
 			if (m_stored[key] is JsonNode value)
 				settings[key] = value.DeepClone();
 		CoreApi.pinesy_core_set_settings(m_core, settings.ToJsonString());
@@ -178,6 +178,31 @@ internal sealed unsafe class Core : IDisposable
 	public int GdbPort { get => Used["gdbPort"]?.GetValue<int>() ?? CoreApi.DefaultGdbPort; set => Set("gdbPort", value); }
 	public int PiGdbPort { get => Used["piGdbPort"]?.GetValue<int>() ?? CoreApi.DefaultPiGdbPort; set => Set("piGdbPort", value); }
 	public bool StartPaused { get => Used["startPaused"]?.GetValue<bool>() ?? false; set => Set("startPaused", value); }
+
+	// The Lua channel's address. Only an address the engine can listen at
+	// is kept.
+	public string LuaAddress
+	{
+		get => Used["luaAddress"]?.GetValue<string>() ?? "";
+		set { if (Engine.LuaChannelValid(value) != 0) Set("luaAddress", value); }
+	}
+
+	// The Lua channel is open, for the running machine and the ones that
+	// run after it (pinesy_set_lua_channel()).
+	public bool LuaChannel
+	{
+		get => m_luaChannel;
+		set
+		{
+			if (value == m_luaChannel)
+				return;
+			m_luaChannel = value;
+			Engine.SetLuaChannel(value ? LuaAddress : null);
+			LuaChannelChanged?.Invoke();
+		}
+	}
+	private bool m_luaChannel;
+	public event Action? LuaChannelChanged;
 
 	// False when the core says the folder cannot be a ROM folder.
 	public bool AddRomFolder(string path)

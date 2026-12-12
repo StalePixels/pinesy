@@ -138,6 +138,7 @@ ConfigurationWindow::ConfigurationWindow(Application &app) : m_app(app)
 	m_running_menu = running;
 	auto machine = Gio::Menu::create();
 	machine->append("_Copy Command Line", "win.copy-command-line");
+	machine->append("_Lua Channel", "app.lua-channel");
 	machine->append("_Error Viewer", "app.error-viewer");
 	menu->append_section(machine);
 	auto app_items = Gio::Menu::create();

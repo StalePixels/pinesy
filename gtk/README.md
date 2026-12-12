@@ -19,7 +19,7 @@ The data folder is `$XDG_DATA_HOME/pinesy` (by default `~/.local/share/pinesy`) 
 
 The app icon is `../icons/hicolor/<size>x<size>/apps/pinesy.png`, installed as `com.stalepixels.Pinesy.png`. The desktop entry and the windows use that icon name.
 
-`cmake --install` installs them with the app ([docs/build-linux.md](../docs/build-linux.md), "Install a build"), and compiles the schema where it puts it. An installed copy reads the schema from `../share/glib-2.0/schemas`, next to its own folder, before GLib's own folders, its resources folder from `../share/pinesy/resources`, and loads `libpinesy.so` and the engine from `../lib/pinesy`, where the engine also finds `pinesy-pi`, the program that runs the Pi. A run from the build folder uses `<build-dir>/resources` and needs `GSETTINGS_SCHEMA_DIR=<build-dir>/schemas`. The desktop entry sets `DBusActivatable=true`, so a file manager opens a `.pinesy` file through D-Bus (`org.freedesktop.Application.Open`), not through the command line, because any command-line argument starts headless mode. The one exception is `--gapplication-service` alone, which D-Bus activation uses to start the app.
+`cmake --install` installs them with the app ([docs/build-linux.md](../docs/build-linux.md), "Install a build"), and compiles the schema where it puts it. An installed copy reads the schema from `../share/glib-2.0/schemas`, next to its own folder, before GLib's own folders, its resources folder from `../share/pinesy/resources`, and loads `libpinesy.so` and the engine from `../lib/pinesy`, where the engine also finds `pinesy-pi`, the program that runs the Pi. `pinesy-lua`, the Lua channel's client ([../docs/lua-channel.md](../docs/lua-channel.md)), is in the same folder. A run from the build folder uses `<build-dir>/resources` and needs `GSETTINGS_SCHEMA_DIR=<build-dir>/schemas`. The desktop entry sets `DBusActivatable=true`, so a file manager opens a `.pinesy` file through D-Bus (`org.freedesktop.Application.Open`), not through the command line, because any command-line argument starts headless mode. The one exception is `--gapplication-service` alone, which D-Bus activation uses to start the app.
 
 ## Flatpak
 
@@ -28,8 +28,9 @@ To build the package, see [docs/build-linux.md](../docs/build-linux.md). `flatpa
 In the Flatpak:
 
 - The manifest builds the app and installs it into `/app` with `cmake --install`, so the Flatpak has the same files as a native install.
-- The resources folder is `/app/share/pinesy/resources`. `../cmake/install-resources.sh` fills it with the content that `../app/build.sh` puts in the macOS bundle: the ROM sets from `../roms`, with the same check, and MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders.
+- The resources folder is `/app/share/pinesy/resources`. `../cmake/install-resources.sh` fills it with the content that `../app/build.sh` puts in the macOS bundle: the ROM sets from `../roms`, with the same check, MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders, and Pinesy's plugins in `pinesy-plugins`.
 - The data folder is `~/.var/app/com.stalepixels.Pinesy/data/pinesy`.
+- `pinesy-lua` is `/app/lib/pinesy/pinesy-lua`: `flatpak run --command=/app/lib/pinesy/pinesy-lua com.stalepixels.Pinesy <address> ...`.
 - `gdb-pinesy` is `/app/bin/gdb-pinesy`, and `objcopy-pinesy` is `/app/bin/objcopy-pinesy`. The manifest builds `gdb-pinesy` from GDB's release tarball and `objcopy-pinesy` from the binutils release tarball. [../docs/gdb.md](../docs/gdb.md) says what they do.
 - The settings schema, the desktop entry, the MIME type, the D-Bus service file and the app icon are installed. Flatpak exports all but the schema to the desktop.
 - Copy Command Line gives `/app/bin/pinesy`, the path inside the Flatpak. Outside it, the command is `flatpak run com.stalepixels.Pinesy`.
@@ -66,6 +67,7 @@ The permissions:
 | Machine > Reset, Machine > Hard Reset | Reset and Hard Reset in the main menu, enabled while a machine runs |
 | Machine > Release Pointer / Grab Pointer (⇧⌘M) | Release Pointer / Grab Pointer in the main menu (Ctrl+Shift+M), enabled while a machine runs. The pointer is not held on GNOME, so Release Pointer only stops the machine's mouse input, until Grab Pointer or a click in the view. In the machine's window the key goes to MAME, as MAME's UI Release Pointer key. |
 | Machine > Clear NVRAM… | Clear NVRAM… in the main menu, under Grab Pointer, not available while a machine runs. An alert dialog asks to confirm, with Clear NVRAM as a destructive button. |
+| Machine > Lua Channel | Lua Channel in the main menu, under Copy Command Line, a check item in every window. The address is on the Debugger page of Preferences. |
 | Machine > Copy Command Line | Copy Command Line in the main menu (Ctrl+Shift+C), and the copy button by the command line |
 | Machine > Error Viewer | Error Viewer in the main menu, under Copy Command Line, always available. The window is a read-only, monospaced text view. |
 | Settings (UserDefaults) | Preferences in the main menu (Ctrl+,), stored with GSettings |

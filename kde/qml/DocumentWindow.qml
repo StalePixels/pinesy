@@ -169,6 +169,12 @@ Kirigami.ApplicationWindow {
                 enabled: !window.running && !window.document.empty
                 onTriggered: clearNvramDialog.open()
             }
+            QQC2.Action {
+                text: i18nc("@action", "Lua Channel")
+                checkable: true
+                checked: Core.luaChannel
+                onTriggered: Core.luaChannel = checked
+            }
             QQC2.MenuSeparator {}
             QQC2.Action {
                 text: i18nc("@action", "Copy Command Line")

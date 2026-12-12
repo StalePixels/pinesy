@@ -1,0 +1,10 @@
+{
+	"plugin": {
+		"name": "pinesy",
+		"description": "Pinesy: the Lua channel, and symbols for ZX Spectrum Next software",
+		"version": "1.0.0",
+		"author": "D. Rimron-Soutter",
+		"type": "plugin",
+		"start": "true"
+	}
+}

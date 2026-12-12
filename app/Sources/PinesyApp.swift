@@ -54,6 +54,7 @@ struct MachineCommands: Commands {
                 .disabled(runner.running == nil)
             Button("Clear NVRAM…") { actions?.clearNVRAM() }
                 .disabled(actions?.canClearNVRAM != true)
+            Toggle("Lua Channel", isOn: $runner.luaChannel)
             Divider()
             Button("Copy Command Line") { actions?.copyCommandLine() }
                 .disabled(actions == nil)

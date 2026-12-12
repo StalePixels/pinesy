@@ -22,6 +22,8 @@
 #ifndef PINESY_CORE_HPP
 #define PINESY_CORE_HPP
 
+#include "pinesy_core.h"
+
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -514,6 +516,7 @@ struct Settings
 	int pi_gdb_port = default_pi_gdb_port;    // the Pi's GDB stub (QEMU), same range as gdb_port
 	bool update_checks = true;                // false: Never remind again (updates::notice)
 	std::string ignored_build;                // Never remind for this version: the build it ignores
+	std::string lua_address = PINESY_CORE_DEFAULT_LUA_ADDRESS;   // the app's Lua channel (pinesy_set_lua_channel)
 };
 
 // Pinesy's own switches, before "--" on its command line.
@@ -526,6 +529,9 @@ struct Switches
 	// --paused-pi: the Pi waits at its first instruction until a GDB
 	// client or pinesy_continue() continues it; MAME's -pi_gdb_wait
 	bool paused_pi = false;
+	// --lua <address>: the Lua channel's address; empty for no channel
+	// (pinesy_set_lua_channel in the engine)
+	std::string lua;
 
 	// The MAME options the switches add: -pi_gdb_wait for paused_pi.
 	std::vector<std::string> mame_arguments() const;
@@ -602,9 +608,11 @@ struct CommandLine
 };
 
 // With "--" among the arguments, the words before the first "--" are
-// Pinesy's switches (--paused, --paused-pi) and the words after it are
-// MAME's. Without "--", every word is MAME's. A word before "--" that
-// is not a switch is an error.
+// Pinesy's switches (--paused, --paused-pi, --lua <address>) and the
+// words after it are MAME's. Without "--", every word is MAME's. A
+// word before "--" that is not a switch is an error, and so is --lua
+// without an address that the engine takes
+// (pinesy_lua_channel_valid).
 CommandLine split(const std::vector<std::string> &arguments);
 
 } // namespace headless

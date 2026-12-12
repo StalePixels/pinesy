@@ -185,6 +185,13 @@ internal sealed class SettingsWindow
 		var paused = new ToggleSwitch { IsOn = core.StartPaused, OnContent = "On", OffContent = "Off", MinWidth = 0 };
 		paused.Toggled += (_, _) => { if (core.StartPaused != paused.IsOn) core.StartPaused = paused.IsOn; };
 		Card(m_debugger, "Start paused", null, paused);
+
+		Heading(m_debugger, "Lua channel",
+			"Machine > Lua Channel opens the channel at this address: a port number, or the path of a socket. "
+			+ "pinesy-lua.exe, beside Pinesy.exe, sends Lua to it.");
+		var lua = new TextBox { Text = core.LuaAddress, MinWidth = 140 };
+		lua.TextChanged += (_, _) => { if (lua.Text != core.LuaAddress) core.LuaAddress = lua.Text; };
+		Card(m_debugger, "Address", null, lua);
 	}
 
 	private static NumberBox Port(int value, Action<int> set)

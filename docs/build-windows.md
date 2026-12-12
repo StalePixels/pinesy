@@ -68,7 +68,7 @@ After the engine, `gdb-pinesy` and the core:
 windows/build.sh
 ```
 
-It checks first for what it needs and names what is missing. The app is in `build/windows/Pinesy`; run `Pinesy.exe`, or `Pinesy.com` for headless mode from a shell.
+It checks first for what it needs and names what is missing. It takes `pinesy-lua.exe`, the Lua channel's client, from the core's build folder. The app is in `build/windows/Pinesy`; run `Pinesy.exe`, or `Pinesy.com` for headless mode from a shell.
 
 ### Make the installer
 

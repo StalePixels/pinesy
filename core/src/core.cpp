@@ -125,7 +125,11 @@ std::vector<std::string> Core::fixed_options() const
 	for (const auto &[option, folder] : search_paths)
 	{
 		result.push_back(std::string("-") + option);
-		result.push_back(join(m_platform.resources_folder, folder));
+		std::string path = join(m_platform.resources_folder, folder);
+		// Pinesy's own plugins (../plugins), after MAME's
+		if (std::string_view(option) == "pluginspath")
+			path += ";" + join(m_platform.resources_folder, "pinesy-plugins");
+		result.push_back(path);
 	}
 	std::string data = data_folder();
 	for (const auto &[option, folder] : data_folders)
@@ -414,8 +418,20 @@ CommandLine split(const std::vector<std::string> &arguments)
 			result.switches.paused = true;
 		else if (*word == "--paused-pi")
 			result.switches.paused_pi = true;
+		else if (*word == "--lua")
+		{
+			if (word + 1 == separator || !pinesy_lua_channel_valid((word + 1)->c_str()))
+			{
+				if (result.error.empty())
+					result.error = "--lua needs an address: a port number from 1 to 65535, or the path of a socket";
+			}
+			else
+			{
+				result.switches.lua = *++word;
+			}
+		}
 		else if (result.error.empty())
-			result.error = "unknown switch before \"--\": " + *word + " (Pinesy's switches are --paused and --paused-pi)";
+			result.error = "unknown switch before \"--\": " + *word + " (Pinesy's switches are --paused, --paused-pi and --lua <address>)";
 	}
 	result.mame.assign(separator + 1, arguments.end());
 	return result;
@@ -438,6 +454,7 @@ int Core::headless(const std::vector<std::string> &arguments, const pinesy_host 
 	command.insert(command.end(), switched.begin(), switched.end());
 	CStrings c(command);
 	pinesy_set_start_paused(line.switches.paused ? 1 : 0);
+	pinesy_set_lua_channel(line.switches.lua.empty() ? nullptr : line.switches.lua.c_str());
 	return pinesy_run(c.argc(), c.data(), host);
 }
 

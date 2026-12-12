@@ -44,7 +44,24 @@ enum Core {
             settings["updateChecks"] = defaults.bool(forKey: AppSettings.Key.updateChecks)
         }
         settings["ignoredBuild"] = defaults.string(forKey: AppSettings.Key.ignoredBuild) ?? ""
+        if let address = defaults.string(forKey: AppSettings.Key.luaAddress) {
+            settings["luaAddress"] = address
+        }
         return encode(settings)
+    }
+
+    // MARK: - The Lua channel
+
+    /// Opens the Lua channel at the settings' address, or closes it. It
+    /// listens while a machine runs (pinesy_set_lua_channel()).
+    static func setLuaChannel(_ on: Bool) {
+        struct Settings: Decodable { let luaAddress: String }
+        let settings: Settings? = decode(pinesy_core_settings(current))
+        if on, let address = settings?.luaAddress {
+            pinesy_set_lua_channel(address)
+        } else {
+            pinesy_set_lua_channel(nil)
+        }
     }
 
     // MARK: - The catalogue

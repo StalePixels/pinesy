@@ -9,6 +9,8 @@ EXPORTS
 	pinesy_toggle_pointer
 	pinesy_set_start_paused
 	pinesy_continue
+	pinesy_set_lua_channel
+	pinesy_lua_channel_valid
 	pinesy_key
 	pinesy_char
 	pinesy_mouse_inside

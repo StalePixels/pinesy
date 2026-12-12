@@ -1,5 +1,7 @@
 #include "settings.hpp"
 
+#include "pinesy.h"
+
 #include <giomm/settingsschema.h>
 #include <giomm/settingsschemasource.h>
 #include <glibmm/miscutils.h>
@@ -67,6 +69,9 @@ core::Settings core_settings(const Glib::RefPtr<Gio::Settings> &settings)
 	result.start_paused = settings->get_boolean(key::start_paused);
 	result.update_checks = settings->get_boolean(key::update_checks);
 	result.ignored_build = settings->get_string(key::ignored_build);
+	const std::string lua_address = settings->get_string(key::lua_address);
+	if (pinesy_lua_channel_valid(lua_address.c_str()))
+		result.lua_address = lua_address;
 	return result;
 }
 

@@ -147,6 +147,23 @@ void pinesy_set_start_paused(int paused);
 // was stopped, 0 if none was or no machine is running.
 int pinesy_continue(void);
 
+// The Lua channel: a local socket on which a program sends Lua chunks
+// to run on MAME's Lua state, and gets back each chunk's output, return
+// values and error (docs/lua-channel.md). address is a TCP port number
+// on the loopback address, from 1 to 65535, or the path of a Unix
+// domain socket; NULL or "" closes the channel. The channel listens
+// while a machine runs, from the next frame or debugger wait after the
+// call, and a run that starts later opens it again. The Pinesy plugin
+// runs the chunks, so a run without it (-noplugin pinesy) has no
+// channel. An address that cannot be listened on is reported on stderr
+// and dropped. Safe to call from any thread.
+void pinesy_set_lua_channel(const char *address);
+
+// 1 when address can be given to pinesy_set_lua_channel(): a port
+// number from 1 to 65535, or a path that fits a Unix domain socket's
+// address. Another number is never a path.
+int pinesy_lua_channel_valid(const char *address);
+
 // Keyboard input. keycode is the key's position, not its character:
 // on macOS a virtual key code (NSEvent keyCode, kVK_* in Carbon), on
 // Linux an XKB keycode, the evdev code plus 8 (GTK

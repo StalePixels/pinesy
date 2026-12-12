@@ -1,12 +1,13 @@
 # The install rules the GNOME app and the KDE app share: the core, the
-# engine, pinesy-pi and the resources folder, beside the app.
+# engine, pinesy-pi, pinesy-lua and the resources folder, beside the app.
 #
 #   pinesy_install(<app target> NAME <name> BINDIR <dir> LIBDIR <dir> DATADIR <dir>)
 #
 # The three folders are relative to the install prefix. The app goes in
-# BINDIR (the caller installs it), libpinesy, the engine library and
+# BINDIR (the caller installs it), libpinesy, the engine library,
 # pinesy-pi (the program that runs the nextpi card's Pi, which the engine
-# looks for beside itself) in LIBDIR/<name>, and the resources folder,
+# looks for beside itself) and pinesy-lua (the Lua channel's client) in
+# LIBDIR/<name>, and the resources folder,
 # filled by install-resources.sh, in DATADIR/<name>/resources. Each app
 # has its own <name> (pinesy, pinesy-kde), so both can be installed in
 # one prefix.
@@ -50,6 +51,7 @@ function(pinesy_install app)
 		message(FATAL_ERROR "pinesy-pi is not there: ${PINESY_PI_PROGRAM}. Build the engine first (build-mame.sh), or set PINESY_PI_PROGRAM.")
 	endif()
 	install(PROGRAMS "${PINESY_PI_PROGRAM}" DESTINATION "${_libdir}")
+	install(TARGETS pinesy-lua RUNTIME DESTINATION "${_libdir}")
 	install(CODE "execute_process(
 		COMMAND \"${_pinesy_install_resources}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${_resdir}\"
 		COMMAND_ERROR_IS_FATAL ANY)")

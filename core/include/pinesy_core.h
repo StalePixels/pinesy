@@ -49,6 +49,10 @@ typedef struct pinesy_core pinesy_core;
 #define PINESY_CORE_MIN_GDB_PORT 1
 #define PINESY_CORE_MAX_GDB_PORT 65535
 
+// The Lua channel's address when the settings name none: a TCP port on
+// the loopback address (pinesy_set_lua_channel() in pinesy.h).
+#define PINESY_CORE_DEFAULT_LUA_ADDRESS "23948"
+
 //------------------------------------------------------------
 //  The core
 //------------------------------------------------------------
@@ -57,8 +61,10 @@ typedef struct pinesy_core pinesy_core;
 //
 // resources_folder holds the bundled ROM sets (its "roms" folder)
 // and MAME's search folders (hash, samples, artwork, ctrlr, fonts,
-// cheat, crosshair, plugins, language, software, bgfx). On macOS it
-// is the bundle's Resources folder; on Linux the front end chooses.
+// cheat, crosshair, plugins, language, software, bgfx), and Pinesy's
+// own MAME plugins in pinesy-plugins, which MAME searches after
+// plugins. On macOS it is the bundle's Resources folder; on Linux the
+// front end chooses.
 //
 // default_data_folder is where MAME's files go when the settings
 // name no data folder: ~/Library/Application Support/Pinesy on
@@ -98,15 +104,19 @@ void pinesy_core_free(char *text);
 //   ignoredBuild
 //               the build the out-of-date notice ignores (Never remind
 //               for this version); "" for none
+//   luaAddress  the address the app's Lua channel listens at: a port
+//               number or the path of a Unix domain socket
+//               (pinesy_set_lua_channel() in pinesy.h)
 //
 // The front end stores the settings; the core reads them only from
 // here. A missing or unusable value takes its default: no ROM
 // folders, the default data folder, "windows", false,
 // PINESY_CORE_DEFAULT_GDB_PORT and PINESY_CORE_DEFAULT_PI_GDB_PORT
 // for a port outside PINESY_CORE_MIN_GDB_PORT to
-// PINESY_CORE_MAX_GDB_PORT, true for updateChecks and "" for
-// ignoredBuild. Returns 0, or -1 when the text is not a
-// JSON object.
+// PINESY_CORE_MAX_GDB_PORT, true for updateChecks, "" for
+// ignoredBuild, and PINESY_CORE_DEFAULT_LUA_ADDRESS for a luaAddress
+// that pinesy_lua_channel_valid() refuses. Returns 0, or -1 when the
+// text is not a JSON object.
 int pinesy_core_set_settings(pinesy_core *core, const char *settings_json);
 
 // The settings in use, as the JSON object pinesy_core_set_settings()
@@ -641,8 +651,13 @@ int pinesy_core_headless_window(const pinesy_core *core, int argc, const char *c
 //   --paused-pi  the Pi waits at its first instruction until a GDB
 //                client or pinesy_continue() continues it: adds
 //                "-pi_gdb_wait".
+//   --lua <address>
+//                opens the Lua channel at address, a port number or
+//                the path of a Unix domain socket
+//                (pinesy_set_lua_channel() in pinesy.h).
 //
-// Any other word before "--" prints an error and returns 6, MAME's
+// Any other word before "--", and an address that
+// pinesy_lua_channel_valid() refuses, prints an error and returns 6, MAME's
 // code for a bad option. Creates the folders and runs pinesy_run()
 // with the fixed options, then MAME's command line, then the options
 // the switches add. host is passed to pinesy_run(): NULL with -video

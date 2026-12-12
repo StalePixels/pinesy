@@ -10,7 +10,8 @@
 # (../build-mame.sh: ../mame/libmame_pinesy.dll), the core
 # (cmake -S core -B build/core: ../build/core/libpinesy.dll) and
 # gdb-pinesy (../build-gdb.sh: ../build/gdb/install/bin) built first.
-# GDB_BIN and OBJCOPY_BIN override gdb-pinesy.exe and objcopy-pinesy.exe.
+# GDB_BIN and OBJCOPY_BIN override gdb-pinesy.exe and objcopy-pinesy.exe,
+# and LUA_BIN pinesy-lua.exe (beside the core by default).
 #
 # The folder gets:
 #   Pinesy.exe and the .NET runtime and Windows App SDK it runs on
@@ -18,8 +19,9 @@
 #   Pinesy.com, the console twin of Pinesy.exe (console/pinesy-com.c)
 #   libmame_pinesy.dll, libpinesy.dll, pinesy-pi.exe (the program that runs
 #       the Pi, which the engine looks for beside itself), gdb-pinesy.exe and
-#       objcopy-pinesy.exe (../docs/gdb.md), and the MinGW and MSYS2 DLLs
-#       they need
+#       objcopy-pinesy.exe (../docs/gdb.md), pinesy-lua.exe (the Lua
+#       channel's client, ../docs/lua-channel.md), and the MinGW and MSYS2
+#       DLLs they need
 #   resources, MAME's support folders and the ROM sets in ../roms
 #       (../cmake/install-resources.sh)
 #
@@ -41,6 +43,7 @@ public=$(cd "$here/.." && pwd)
 out=${1:-$public/build/windows/Pinesy}
 mame_lib=${MAME_LIB:-$public/mame/libmame_pinesy.dll}
 core_lib=${CORE_LIB:-$public/build/core/libpinesy.dll}
+lua_bin=${LUA_BIN:-$(dirname "$core_lib")/pinesy-lua.exe}
 pi_bin=${PI_BIN:-$public/mame/build-win/pinesy-pi.exe}
 gdb_bin=${GDB_BIN:-$public/build/gdb/install/bin/gdb-pinesy.exe}
 objcopy_bin=${OBJCOPY_BIN:-$public/build/gdb/install/bin/objcopy-pinesy.exe}
@@ -63,6 +66,7 @@ command -v unzip >/dev/null || missing+=("unzip: pacman -S unzip")
 [ -f "$mame_lib" ] || missing+=("the engine, $mame_lib: run ./build-mame.sh")
 [ -f "$pi_bin" ] || missing+=("pinesy-pi, $pi_bin: run ./build-mame.sh")
 [ -f "$core_lib" ] || missing+=("the core, $core_lib: cmake -S core -B build/core && cmake --build build/core")
+[ -f "$lua_bin" ] || missing+=("pinesy-lua, $lua_bin: cmake -S core -B build/core && cmake --build build/core")
 [ -f "$gdb_bin" ] || missing+=("gdb-pinesy, $gdb_bin: run ./build-gdb.sh")
 [ -f "$objcopy_bin" ] || missing+=("objcopy-pinesy, $objcopy_bin: run ./build-gdb.sh")
 if [ ${#missing[@]} -gt 0 ]; then
@@ -94,10 +98,10 @@ gcc -std=c11 -municode -O2 -Wall -Wextra -Werror -o "$out/Pinesy.com" "$here/con
 # the engine, the core, pinesy-pi, gdb-pinesy, objcopy-pinesy, and the
 # DLLs they load from MSYS2; the copies carry no debug information, which
 # is most of their size
-cp "$mame_lib" "$core_lib" "$pi_bin" "$out/"
+cp "$mame_lib" "$core_lib" "$pi_bin" "$lua_bin" "$out/"
 cp "$gdb_bin" "$out/gdb-pinesy.exe"
 cp "$objcopy_bin" "$out/objcopy-pinesy.exe"
-programs=("$out/libmame_pinesy.dll" "$out/libpinesy.dll" "$out/pinesy-pi.exe" "$out/gdb-pinesy.exe" "$out/objcopy-pinesy.exe")
+programs=("$out/libmame_pinesy.dll" "$out/libpinesy.dll" "$out/pinesy-pi.exe" "$out/pinesy-lua.exe" "$out/gdb-pinesy.exe" "$out/objcopy-pinesy.exe")
 strip --strip-debug "${programs[@]}"
 mingw_bin=$(dirname "$(command -v gcc)")
 pending=("${programs[@]}")

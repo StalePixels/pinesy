@@ -68,7 +68,7 @@ qt_policy(SET QTP0004 NEW)
 # copies them into the macOS bundle.
 get_filename_component(PINESY_PUBLIC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(PINESY_RESOURCES_FOLDER "${CMAKE_CURRENT_BINARY_DIR}/resources" CACHE PATH
-	"The resources folder: ROM sets in its roms folder, and MAME's hash, plugins and other search folders")
+	"The resources folder: ROM sets in its roms folder, MAME's hash, plugins and other search folders, and Pinesy's plugins in pinesy-plugins")
 if(PINESY_RESOURCES_FOLDER STREQUAL "${CMAKE_CURRENT_BINARY_DIR}/resources")
 	file(MAKE_DIRECTORY "${PINESY_RESOURCES_FOLDER}")
 	set(_pinesy_links
@@ -77,7 +77,8 @@ if(PINESY_RESOURCES_FOLDER STREQUAL "${CMAKE_CURRENT_BINARY_DIR}/resources")
 		"hash=${PINESY_PUBLIC_DIR}/mame/hash"
 		"bgfx=${PINESY_PUBLIC_DIR}/mame/bgfx"
 		"artwork=${PINESY_PUBLIC_DIR}/mame/artwork"
-		"language=${PINESY_PUBLIC_DIR}/mame/language")
+		"language=${PINESY_PUBLIC_DIR}/mame/language"
+		"pinesy-plugins=${PINESY_PUBLIC_DIR}/plugins")
 	foreach(_link IN LISTS _pinesy_links)
 		string(REPLACE "=" ";" _pair "${_link}")
 		list(GET _pair 0 _name)

@@ -1,5 +1,7 @@
 #include "settings_dialog.hpp"
 
+#include "pinesy.h"
+
 #include "pinesy_core.hpp"
 #include "settings.hpp"
 #include "signals.hpp"
@@ -109,6 +111,23 @@ SettingsDialog::SettingsDialog(Glib::RefPtr<Gio::Settings> settings) : m_setting
 	g_settings_bind(m_settings->gobj(), key::start_paused, start_paused, "active", G_SETTINGS_BIND_DEFAULT);
 	adw_preferences_group_add(group, start_paused);
 	adw_preferences_page_add(debugger, group);
+
+	auto lua = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
+	adw_preferences_group_set_title(lua, "Lua channel");
+	adw_preferences_group_set_description(lua,
+			"Lua Channel in the menu opens the channel at this address: a port number, or the path of a socket. "
+			"pinesy-lua, installed with the app, sends Lua to it.");
+	GtkWidget *lua_address = adw_entry_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(lua_address), "Address");
+	gtk_editable_set_text(GTK_EDITABLE(lua_address), m_settings->get_string(key::lua_address).c_str());
+	// only an address the engine can listen at is kept
+	m_connections.add(lua_address, connect_notify(lua_address, "text", [this, lua_address] {
+		const char *text = gtk_editable_get_text(GTK_EDITABLE(lua_address));
+		if (pinesy_lua_channel_valid(text) && m_settings->get_string(key::lua_address) != text)
+			m_settings->set_string(key::lua_address, text);
+	}));
+	adw_preferences_group_add(lua, lua_address);
+	adw_preferences_page_add(debugger, lua);
 	adw_preferences_dialog_add(m_dialog, debugger);
 	update_debugger();
 

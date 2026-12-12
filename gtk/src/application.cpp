@@ -1,5 +1,7 @@
 #include "application.hpp"
 
+#include "pinesy.h"
+
 #include "configuration_window.hpp"
 #include "error_viewer.hpp"
 #include "recent_window.hpp"
@@ -102,6 +104,13 @@ void Application::on_startup()
 		toggle_pointer->set_enabled(m_runner.running());
 	});
 	add_action("error-viewer", [this] { error_viewer::show(*this); });
+	// the Lua channel, for the running machine and the ones after it
+	Gio::SimpleAction *lua_channel = add_action_bool("lua-channel", false).get();
+	lua_channel->property_state().signal_changed().connect([this, lua_channel] {
+		bool on = false;
+		lua_channel->get_state(on);
+		pinesy_set_lua_channel(on ? core_settings(m_settings).lua_address.c_str() : nullptr);
+	});
 	add_action("quit", [this] { quit_app(); });
 
 	set_accel_for_action("app.new", "<Control>n");

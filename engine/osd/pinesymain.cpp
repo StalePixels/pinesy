@@ -46,6 +46,11 @@
 void pinesy_attach_host(const pinesy_host *host);
 int pinesy_mac_keycode(int keycode);
 
+// in luachannel.cpp
+void pinesy_lua_channel_attach();
+void pinesy_lua_channel_end_run();
+bool pinesy_lua_channel_listening();
+
 
 namespace {
 
@@ -113,11 +118,18 @@ private:
 // wait (pinesy_set_start_paused). While the Next is stopped, or the Pi
 // waits, the host is told (pinesy_host.stopped). A debugger with windows waits in its own
 // event loop; for the GDB stub, Pinesy waits in place of the stub, and
-// runs the host's events (gdbstub_wait).
+// runs the host's events (gdbstub_wait). With the debugger "none" and
+// the Lua channel open, Pinesy holds the stop for the channel.
 class pinesy_osd_interface : public mac_osd_interface
 {
 public:
 	using mac_osd_interface::mac_osd_interface;
+
+	virtual void init(running_machine &machine) override
+	{
+		mac_osd_interface::init(machine);
+		pinesy_lua_channel_attach();
+	}
 
 	virtual void init_debugger() override
 	{
@@ -143,6 +155,17 @@ public:
 		if (std::string_view(options().debugger()) == "gdbstub")
 		{
 			gdbstub_wait(device, firststop);
+		}
+		else if (std::string_view(options().debugger()) == "none" && pinesy_lua_channel_listening())
+		{
+			// MAME's debugger "none" continues the machine at every stop;
+			// with the Lua channel open, the channel is the debugger, and
+			// the stop holds until a chunk continues the machine. The
+			// debugger core calls again while the machine stays stopped,
+			// and runs the Lua channel's chunks between the calls.
+			pinesy_set_stopped(true);
+			process_events();
+			osd_sleep(osd_ticks_per_second() / 1000);
 		}
 		else
 		{
@@ -313,6 +336,7 @@ extern "C" int pinesy_run(int argc, const char *const argv[], const pinesy_host 
 	// a Pi kept through a hard reset into a machine without the nextpi
 	// card ends with the run, as every Pi does
 	pinesy_pi_stop();
+	pinesy_lua_channel_end_run();
 
 	if (output)
 		osd_output::pop(output.get());

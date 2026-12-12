@@ -58,6 +58,17 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 	target_compile_options(pinesy PRIVATE -Wall -Wextra)
 endif()
 
+# pinesy-lua, the Lua channel's client (docs/lua-channel.md). It needs
+# neither the core nor the engine, only the core's JSON.
+add_executable(pinesy-lua tools/pinesy_lua.cpp src/json.cpp)
+target_include_directories(pinesy-lua PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+if(WIN32)
+	target_link_libraries(pinesy-lua PRIVATE ws2_32)
+endif()
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+	target_compile_options(pinesy-lua PRIVATE -Wall -Wextra)
+endif()
+
 # Tests: the rules checked against the real engine.
 option(PINESY_CORE_TESTS "Build the core's tests" ON)
 if(PINESY_CORE_TESTS)

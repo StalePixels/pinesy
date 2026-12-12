@@ -753,6 +753,8 @@ void test_paths(pinesy_core *core)
 	};
 	check(value_of("-hashpath") == res + "/hash" && value_of("-bgfx_path") == res + "/bgfx" && value_of("-swpath") == res + "/software",
 			"MAME's search paths are in the resources folder");
+	check(value_of("-pluginspath") == res + "/plugins;" + res + "/pinesy-plugins",
+			"MAME searches its plugins, then Pinesy's: " + value_of("-pluginspath"));
 	check(value_of("-cfg_directory") == data + "/cfg" && value_of("-nvram_directory") == data + "/nvram" && value_of("-snapshot_directory") == data + "/snap"
 			&& value_of("-inipath") == data + "/ini" && value_of("-homepath") == data + "/home",
 			"the folders MAME writes are in the data folder");
@@ -823,7 +825,7 @@ void test_paths(pinesy_core *core)
 	check(pinesy_core_is_usable_rom_folder("/a;b") == 0, "a folder with \";\" cannot be a ROM folder");
 }
 
-// Pinesy's switches (--paused, --paused-pi), the start paused and Pi
+// Pinesy's switches (--paused, --paused-pi, --lua), the start paused, Pi
 // GDB port settings, and the Pi pause setting of a configuration.
 void test_switches(pinesy_core *core)
 {
@@ -893,6 +895,29 @@ void test_switches(pinesy_core *core)
 			"a switch without \"--\" goes to MAME");
 	const char *bad[] = { "--pause", "--", "tbblue" };
 	check(pinesy_core_headless(core, 3, bad, nullptr) == 6, "headless mode refuses an unknown switch with 6");
+
+	// --lua <address>: a port, or a socket's path
+	headless::CommandLine lua = split({ "--lua", "23948", "--paused", "--", "tbblue" });
+	check(lua.switches.lua == "23948" && lua.switches.paused && lua.mame == Strings{ "tbblue" } && lua.error.empty(),
+			"--lua takes the word after it as its address");
+	check(split({ "--lua", "/tmp/pinesy.sock", "--", "tbblue" }).switches.lua == "/tmp/pinesy.sock",
+			"--lua takes a socket path");
+	check(lua.switches.mame_arguments().empty(), "--lua gives MAME no options");
+	check(!split({ "--lua", "--", "tbblue" }).error.empty() && !split({ "--lua", "0", "--", "tbblue" }).error.empty()
+			&& !split({ "--lua", "70000", "--", "tbblue" }).error.empty(),
+			"--lua needs a port from 1 to 65535 or a path");
+	check(split({ "--paused", "--", "tbblue" }).switches.lua.empty(), "without --lua there is no channel");
+	const char *no_address[] = { "--lua", "--", "tbblue" };
+	check(pinesy_core_headless(core, 3, no_address, nullptr) == 6, "headless mode refuses --lua without an address with 6");
+
+	// the app's Lua channel address
+	check(text_of(defaults, "luaAddress") == PINESY_CORE_DEFAULT_LUA_ADDRESS, "the Lua channel's address is 23948 by default");
+	pinesy_core_set_settings(core, R"({"luaAddress":"/tmp/pinesy-lua.sock"})");
+	check(text_of(parse(pinesy_core_settings(core)), "luaAddress") == "/tmp/pinesy-lua.sock", "a socket path is an address");
+	pinesy_core_set_settings(core, R"({"luaAddress":"99999"})");
+	check(text_of(parse(pinesy_core_settings(core)), "luaAddress") == PINESY_CORE_DEFAULT_LUA_ADDRESS,
+			"a number that is not a port gives the default address");
+	pinesy_core_set_settings(core, "{}");
 
 	// a window only for a run that starts a machine
 	auto window = [core](std::vector<const char *> words) {

@@ -64,5 +64,19 @@ Kirigami.ScrollablePage {
             font: Kirigami.Theme.smallFont
             text: i18n("GDB clients connect to these ports: the Next's, and the Pi's when the configuration has a Pi SD card. With Start paused, the Next waits at its first instruction until you continue it.")
         }
+
+        QQC2.TextField {
+            Kirigami.FormData.label: i18nc("@label:textbox", "Lua channel:")
+            text: Core.luaAddress
+            onTextEdited: Core.luaAddress = text
+        }
+
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            font: Kirigami.Theme.smallFont
+            text: i18n("Machine > Lua Channel opens the channel at this address: a port number, or the path of a socket. pinesy-lua, installed with the app, sends Lua to it.")
+        }
     }
 }

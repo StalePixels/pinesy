@@ -14,6 +14,12 @@ final class MachineRunner: NSObject, ObservableObject, NSWindowDelegate {
     /// The running machine holds the pointer in its view.
     @Published private(set) var pointerHeld = false
 
+    /// The Lua channel is open, for the running machine and the ones that
+    /// run after it (Machine > Lua Channel).
+    @Published var luaChannel = false {
+        didSet { Core.setLuaChannel(luaChannel) }
+    }
+
     private var window: NSWindow?
     private var quitAfterRun = false
     /// The running configuration's window size, and the last frame size

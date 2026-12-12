@@ -63,6 +63,7 @@ file(CREATE_LINK "${_pinesy_public}/roms" "${_pinesy_resources}/roms" SYMBOLIC)
 foreach(_folder plugins hash bgfx artwork language)
 	file(CREATE_LINK "${_pinesy_public}/mame/${_folder}" "${_pinesy_resources}/${_folder}" SYMBOLIC)
 endforeach()
+file(CREATE_LINK "${_pinesy_public}/plugins" "${_pinesy_resources}/pinesy-plugins" SYMBOLIC)
 
 # The settings schema, compiled into the build tree. A run from the
 # build tree finds it with GSETTINGS_SCHEMA_DIR=<build>/schemas.

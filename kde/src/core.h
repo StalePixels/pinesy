@@ -24,6 +24,8 @@ class Core : public QObject
 	Q_PROPERTY(int gdbPort READ gdbPort WRITE setGdbPort NOTIFY settingsChanged)
 	Q_PROPERTY(int piGdbPort READ piGdbPort WRITE setPiGdbPort NOTIFY settingsChanged)
 	Q_PROPERTY(bool startPaused READ startPaused WRITE setStartPaused NOTIFY settingsChanged)
+	Q_PROPERTY(QString luaAddress READ luaAddress WRITE setLuaAddress NOTIFY settingsChanged)
+	Q_PROPERTY(bool luaChannel READ luaChannel WRITE setLuaChannel NOTIFY luaChannelChanged)
 	Q_PROPERTY(int minGdbPort READ minGdbPort CONSTANT)
 	Q_PROPERTY(int maxGdbPort READ maxGdbPort CONSTANT)
 
@@ -69,6 +71,10 @@ public:
 	int gdbPort() const;
 	int piGdbPort() const { return m_piGdbPort; }
 	bool startPaused() const { return m_startPaused; }
+	QString luaAddress() const { return m_luaAddress; }
+	// The Lua channel is open, for the running machine and the ones that
+	// run after it (pinesy_set_lua_channel()).
+	bool luaChannel() const { return m_luaChannel; }
 	int minGdbPort() const { return PINESY_CORE_MIN_GDB_PORT; }
 	int maxGdbPort() const { return PINESY_CORE_MAX_GDB_PORT; }
 
@@ -82,6 +88,9 @@ public:
 	void setGdbPort(int port);
 	void setPiGdbPort(int port);
 	void setStartPaused(bool paused);
+	// Keeps only an address the engine can listen at.
+	void setLuaAddress(const QString &address);
+	void setLuaChannel(bool on);
 
 	// Updates (the core's rules): true when this CI build looks for
 	// updates; true when the out-of-date notice shows for a build found
@@ -108,6 +117,7 @@ public:
 
 Q_SIGNALS:
 	void settingsChanged();
+	void luaChannelChanged();
 
 private:
 	Core(const QString &resourcesFolder, const QString &defaultDataFolder);
@@ -129,4 +139,6 @@ private:
 	bool m_updateChecks = true;
 	QString m_ignoredBuild;
 	bool m_startPaused = false;
+	QString m_luaAddress = QStringLiteral(PINESY_CORE_DEFAULT_LUA_ADDRESS);
+	bool m_luaChannel = false;
 };

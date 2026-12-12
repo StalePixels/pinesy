@@ -8,11 +8,11 @@ To build and run it, see [docs/build-linux.md](../docs/build-linux.md).
 
 ## The resources folder
 
-The core needs a resources folder. It holds the bundled ROM sets in `roms`, and MAME's search folders (`hash`, `plugins` and the others the core names).
+The core needs a resources folder. It holds the bundled ROM sets in `roms`, MAME's search folders (`hash`, `plugins` and the others the core names), and Pinesy's plugins in `pinesy-plugins`.
 
-An installed copy uses `../share/pinesy-kde/resources`, next to its own folder, and loads `libpinesy.so` and the engine from `../lib/pinesy-kde`, where the engine also finds `pinesy-pi`, the program that runs the Pi. `cmake --install` fills it with `../cmake/install-resources.sh`, and installs the app, `libpinesy.so`, the engine library, `pinesy-pi`, the `.desktop` file, the MIME type, the D-Bus service file and the app icon ([docs/build-linux.md](../docs/build-linux.md), "Install a build").
+An installed copy uses `../share/pinesy-kde/resources`, next to its own folder, and loads `libpinesy.so` and the engine from `../lib/pinesy-kde`, where the engine also finds `pinesy-pi`, the program that runs the Pi. `cmake --install` fills it with `../cmake/install-resources.sh`, and installs the app, `libpinesy.so`, the engine library, `pinesy-pi`, `pinesy-lua` (the Lua channel's client, [../docs/lua-channel.md](../docs/lua-channel.md)) in that library folder, the `.desktop` file, the MIME type, the D-Bus service file and the app icon ([docs/build-linux.md](../docs/build-linux.md), "Install a build").
 
-When that folder does not exist, as in a run from the build folder, the app uses the folder in the cache variable `PINESY_RESOURCES_FOLDER`. Its default is `<build-dir>/resources`, which CMake makes at configure time with symbolic links to `../roms` and to MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders in `../mame`. These are the folders `../app/build.sh` copies into the macOS bundle.
+When that folder does not exist, as in a run from the build folder, the app uses the folder in the cache variable `PINESY_RESOURCES_FOLDER`. Its default is `<build-dir>/resources`, which CMake makes at configure time with symbolic links to `../roms`, to MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders in `../mame`, and to `../plugins` as `pinesy-plugins`. These are the folders `../app/build.sh` copies into the macOS bundle.
 
 ## Flatpak
 
@@ -21,8 +21,9 @@ To build the package, see [docs/build-linux.md](../docs/build-linux.md). `flatpa
 In the Flatpak:
 
 - The manifest builds the app and installs it into `/app` with `cmake --install`, so the Flatpak has the same files as a native install.
-- The resources folder is `/app/share/pinesy-kde/resources`. `../cmake/install-resources.sh` fills it with the content that `../app/build.sh` puts in the macOS bundle: the ROM sets from `../roms`, with the same check, and MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders.
+- The resources folder is `/app/share/pinesy-kde/resources`. `../cmake/install-resources.sh` fills it with the content that `../app/build.sh` puts in the macOS bundle: the ROM sets from `../roms`, with the same check, MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders, and Pinesy's plugins in `pinesy-plugins`.
 - The data folder is `~/.var/app/com.stalepixels.pinesy.kde/data/pinesy`.
+- `pinesy-lua` is `/app/lib/pinesy-kde/pinesy-lua`: `flatpak run --command=/app/lib/pinesy-kde/pinesy-lua com.stalepixels.pinesy.kde <address> ...`.
 - `gdb-pinesy` is `/app/bin/gdb-pinesy`, and `objcopy-pinesy` is `/app/bin/objcopy-pinesy`. The manifest builds `gdb-pinesy` from GDB's release tarball and `objcopy-pinesy` from the binutils release tarball. [../docs/gdb.md](../docs/gdb.md) says what they do.
 - Copy Command Line gives `/app/bin/pinesy-kde`, the path inside the Flatpak. Outside it, the command is `flatpak run com.stalepixels.pinesy.kde`.
 - The desktop entry, the MIME type, the D-Bus service file and the app icon are installed, and Flatpak exports them to the desktop.
@@ -64,6 +65,7 @@ With no arguments the app starts and asks for a machine. With any arguments it r
 | Machine > Reset, Machine > Hard Reset | Machine > Reset, Machine > Hard Reset |
 | Machine > Release Pointer / Grab Pointer (⇧⌘M) | Machine > Release Pointer / Grab Pointer (Ctrl+Shift+M). The pointer is not held on KDE, so Release Pointer only stops the machine's mouse input, until Grab Pointer or a click in the view. In the machine's window the key goes to MAME, as MAME's UI Release Pointer key. |
 | Machine > Clear NVRAM… | Machine > Clear NVRAM…, not available while a machine runs. A dialog asks to confirm. |
+| Machine > Lua Channel | Machine > Lua Channel, a check item in every window. The address is on the Debugger page of the Settings window. |
 | Machine > Copy Command Line | Machine > Copy Command Line, and a button under the command line |
 | Machine > Error Viewer | Machine > Error Viewer, always available. The window is a read-only, monospaced text view. |
 | Settings window | Settings > Configure Pi/Ne-Sy: a window with a General page and a Debugger page |

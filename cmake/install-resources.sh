@@ -9,7 +9,8 @@
 # app/build.sh: one zip, 7z or folder of ROM dumps per set, and no disk
 # image (SD card, hard disk or floppy), loose or inside a zip. A 7z is not
 # checked. <resources-dir> gets MAME's plugins, hash, bgfx, artwork and
-# language folders from ../mame.
+# language folders from ../mame, and Pinesy's own plugins (../plugins) in
+# pinesy-plugins.
 
 set -euo pipefail
 
@@ -59,3 +60,5 @@ for folder in plugins hash bgfx artwork language; do
 	rm -rf "${out:?}/$folder"
 	cp -R "$here/mame/$folder" "$out/$folder"
 done
+rm -rf "${out:?}/pinesy-plugins"
+cp -R "$here/plugins" "$out/pinesy-plugins"

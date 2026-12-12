@@ -37,6 +37,11 @@
       <summary>Start paused</summary>
       <description>In a run with the debugger, the Next waits at its first instruction until it is continued.</description>
     </key>
+    <key name="lua-address" type="s">
+      <default>'23948'</default>
+      <summary>Lua channel</summary>
+      <description>The address Machine > Lua Channel opens the Lua channel at: a port number, or the path of a socket.</description>
+    </key>
     <key name="update-checks" type="b">
       <default>true</default>
       <summary>Look for updates</summary>

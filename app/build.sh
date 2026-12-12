@@ -23,7 +23,9 @@
 #
 # The bundle carries the app icon (Pinesy.icns), the ROM sets in ../roms in Contents/Resources/roms,
 # MAME's plugins, hash, bgfx, artwork and language folders in
-# Contents/Resources, and libmame_pinesy.dylib and every library it needs outside /usr/lib
+# Contents/Resources, Pinesy's own plugins (../plugins) in
+# Contents/Resources/pinesy-plugins, pinesy-lua, the Lua channel's
+# client, in Contents/MacOS, and libmame_pinesy.dylib and every library it needs outside /usr/lib
 # and /System in Contents/Frameworks, with libpinesy.dylib. Their install
 # names are rewritten to @rpath, which the executable points at
 # Contents/Frameworks. Sparkle.framework, the updater, goes there too;
@@ -117,6 +119,8 @@ fi
 for folder in plugins hash bgfx artwork language; do
 	cp -R "$here/../mame/$folder" "$contents/Resources/$folder"
 done
+# Pinesy's own plugins, which MAME searches after its own
+cp -R "$here/../plugins" "$contents/Resources/pinesy-plugins"
 
 # The core: the rules the app shares with the GNOME and KDE apps
 core=$here/../core
@@ -165,6 +169,12 @@ if [ ! -x "$pi_bin" ]; then
 fi
 cp "$pi_bin" "$contents/MacOS/pinesy-pi"
 chmod u+w "$contents/MacOS/pinesy-pi"
+
+# the Lua channel's client
+clang++ -std=c++20 -O2 -Wall -Wextra \
+	-target arm64-apple-macos26.0 \
+	-I "$core/src" \
+	-o "$contents/MacOS/pinesy-lua" "$core/tools/pinesy_lua.cpp" "$core/src/json.cpp"
 
 # the libraries a Mach-O file loads, without its own install name
 dependencies() {
@@ -235,7 +245,7 @@ while [ -n "$pending" ]; do
 done
 
 # a reference left outside the bundle would load from the build machine
-for bin in "$contents/MacOS/Pinesy" "$contents/MacOS/gdb-pinesy" "$contents/MacOS/objcopy-pinesy" "$contents/MacOS/pinesy-pi" "$frameworks"/*.dylib; do
+for bin in "$contents/MacOS/Pinesy" "$contents/MacOS/gdb-pinesy" "$contents/MacOS/objcopy-pinesy" "$contents/MacOS/pinesy-pi" "$contents/MacOS/pinesy-lua" "$frameworks"/*.dylib; do
 	for dep in $(dependencies "$bin"); do
 		if ! is_system "$dep" && [ "${dep#@rpath/}" = "$dep" ]; then
 			echo "build.sh: $bin still loads $dep" >&2
@@ -259,6 +269,7 @@ for lib in "$frameworks"/*.dylib; do
 done
 "${sign[@]}" "$contents/MacOS/gdb-pinesy"
 "${sign[@]}" "$contents/MacOS/objcopy-pinesy"
+"${sign[@]}" "$contents/MacOS/pinesy-lua"
 "${sign[@]}" --entitlements "$here/Pinesy.entitlements" "$contents/MacOS/pinesy-pi"
 sparkle_b=$frameworks/Sparkle.framework/Versions/B
 "${sign[@]}" "$sparkle_b/XPCServices/Installer.xpc"

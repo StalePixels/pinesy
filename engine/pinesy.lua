@@ -198,6 +198,16 @@ project ("osd_" .. _OPTIONS["osd"])
 		MAME_DIR .. "../engine/osd/hostmonitor.h",
 	}
 
+	-- the Lua channel's sockets, which hand chunks to MAME's Lua state
+	includedirs {
+		MAME_DIR .. "src/frontend/mame",
+		MAME_DIR .. "3rdparty/sol2",
+		ext_includedir("lua"),
+	}
+	files {
+		MAME_DIR .. "../engine/osd/luachannel.cpp",
+	}
+
 	files {
 		MAME_DIR .. "../engine/pi/pi_client.cpp",
 		MAME_DIR .. "../engine/pi/pi_link.h",

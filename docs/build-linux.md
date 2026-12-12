@@ -78,8 +78,8 @@ cmake --install build/kde --prefix <prefix>
 It installs:
 
 - the app, in `<prefix>/bin`: `pinesy` (GNOME) or `pinesy-kde` (KDE)
-- `libpinesy.so`, the engine library and `pinesy-pi`, the program that runs the Pi, in `<prefix>/lib/pinesy` (GNOME) or `<prefix>/lib/pinesy-kde` (KDE)
-- the resources folder, in `<prefix>/share/pinesy/resources` (GNOME) or `<prefix>/share/pinesy-kde/resources` (KDE): the ROM sets from `roms` and MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders. A file in `roms` that is not a ROM set (a zip, 7z or folder of ROM dumps), or a ROM set that holds a disk image, stops the install.
+- `libpinesy.so`, the engine library, `pinesy-pi` (the program that runs the Pi) and `pinesy-lua` (the Lua channel's client, [lua-channel.md](lua-channel.md)), in `<prefix>/lib/pinesy` (GNOME) or `<prefix>/lib/pinesy-kde` (KDE)
+- the resources folder, in `<prefix>/share/pinesy/resources` (GNOME) or `<prefix>/share/pinesy-kde/resources` (KDE): the ROM sets from `roms`, MAME's `plugins`, `hash`, `bgfx`, `artwork` and `language` folders, and `plugins` as `pinesy-plugins`. A file in `roms` that is not a ROM set (a zip, 7z or folder of ROM dumps), or a ROM set that holds a disk image, stops the install.
 - the desktop entry, the MIME type for `*.pinesy` files, the D-Bus service file and the app icon, under `<prefix>/share`
 - for the GNOME app, the settings schema, compiled in `<prefix>/share/glib-2.0/schemas`
 
